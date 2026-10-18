@@ -1,0 +1,22 @@
+# Nix build results
+/result
+/result-*
+
+# direnv
+/.direnv/
+
+# Repo-local Go caches. The Nix store is read-only, so GOPATH/GOCACHE need a
+# writable home; flake.nix points them here. See CLAUDE.md.
+/.gopath/
+/.gocache/
+
+# Build and test output
+/bin/
+*.test
+*.out
+*.prof
+
+# Editors
+/.idea/
+
+# NOTE: vendor/ is deliberately committed. Do not add it here.

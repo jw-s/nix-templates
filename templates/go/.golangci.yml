@@ -1,0 +1,51 @@
+# golangci-lint v2 schema. The version pin comes from the flake, so this config
+# and the binary cannot drift apart.
+version: "2"
+
+run:
+  timeout: 5m
+  tests: true
+
+linters:
+  # standard = errcheck, govet, ineffassign, staticcheck, unused.
+  # staticcheck in v2 subsumes gosimple and stylecheck, which is why there is no
+  # separate staticcheck check in the flake.
+  default: standard
+  enable:
+    - bodyclose # response bodies that never get closed
+    - errorlint # %v on errors, == comparisons instead of errors.Is
+    - misspell
+    - nilerr # return nil after checking err != nil
+    - unconvert # redundant type conversions
+    - unparam # unused function parameters and always-same return values
+
+  settings:
+    errcheck:
+      # Writes to stdout/stderr at the edges of main() are checked where it
+      # matters; blanket enforcement here produces noise, not safety.
+      exclude-functions:
+        - fmt.Fprint
+        - fmt.Fprintf
+        - fmt.Fprintln
+    govet:
+      enable:
+        - shadow
+
+  exclusions:
+    generated: lax
+    paths:
+      - vendor
+    rules:
+      # Test helpers legitimately ignore errors and take unused parameters.
+      - path: _test\.go
+        linters:
+          - errcheck
+          - unparam
+
+formatters:
+  enable:
+    - gofmt
+    - goimports
+  exclusions:
+    paths:
+      - vendor

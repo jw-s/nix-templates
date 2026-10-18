@@ -1,0 +1,77 @@
+# Design: configuration loading
+
+> **This is a worked example, not a blank form.** Copy it to
+> `docs/design/<feature>.md`, replace the content, and keep the headings. Delete
+> this file once you have a real design doc — a stale example is worse than none.
+>
+> The section that earns its keep is **Rejected alternatives**. Without it, the
+> next session (or the next agent, with no memory of this one) re-opens a
+> settled question and you pay for the decision twice.
+
+Status: accepted · Date: 2026-10-14
+
+## Problem
+
+APPNAME needs configuration from three places with a defined precedence: a
+config file for defaults that live in version control, environment variables for
+deployment-specific values, and flags for one-off overrides during debugging.
+
+Today everything is a flag, so deploying means a 400-character command line and
+secrets show up in `ps` output.
+
+## Decision
+
+Load in this order, each layer overriding the previous:
+
+1. Struct defaults in `internal/config`
+2. `config.toml`, if present (path from `-config`, default `./config.toml`)
+3. Environment variables, prefixed `APPNAME_`
+4. Flags
+
+`internal/config` exposes exactly one entry point:
+
+```go
+func Load(args []string, env func(string) string) (Config, error)
+```
+
+`main` calls it once and passes the result down. Nothing else reads `os.Getenv`.
+
+## Invariants
+
+- `Load` is pure with respect to the process: no `os.Getenv`, no `os.Exit`, no
+  global state. Tests drive it with a fake `env` and an explicit `args` slice.
+- Unknown keys in the config file are an error, not a warning. A typo in a
+  deployment config must fail loudly at startup rather than silently fall back
+  to a default.
+- `Config` is validated once, inside `Load`. Downstream code never re-checks a
+  field for zero values.
+- Secrets are read from the environment only, never from the config file. The
+  file is in version control; the environment is not.
+
+## Rejected alternatives
+
+**Viper.** Covers all of this, but brings a large dependency tree and makes
+precedence implicit — the order lives in library behaviour rather than in our
+code. With `vendor/` committed, dependency weight is also repo weight. The
+layering here is about forty lines.
+
+**Flags only, with a wrapper script.** Keeps the code unchanged but moves
+configuration into shell, where it cannot be validated or tested, and leaves
+secrets visible in the process list. Rejected on the secrets point alone.
+
+**Environment variables only (twelve-factor).** Simplest to implement and fine
+for deployment, but there is nowhere to record defaults in version control, so
+every environment re-states the full set and they drift apart.
+
+**Loading config lazily at each use site.** Avoids threading a struct through the
+call graph, but then startup no longer fails on bad config — it fails later, in
+whichever request first touches the bad value. Fail fast is worth the plumbing.
+
+## Consequences
+
+- `internal/config` becomes a dependency of nearly everything. Keep it free of
+  imports from the rest of the module so it cannot create a cycle.
+- Adding a config field means touching three places: the struct, the env
+  mapping, and the flag set. A test enumerating all three keeps them in sync.
+- A TOML parser is the first external dependency, so `make deps` and the
+  committed `vendor/` tree both get exercised for real.

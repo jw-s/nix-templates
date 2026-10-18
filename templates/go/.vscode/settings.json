@@ -1,0 +1,30 @@
+{
+  // The Go extension activates on the first .go file, which can be before the
+  // direnv extension has exported the flake env. `go` only exists inside the
+  // dev shell, so the extension's `go env` probe fails, its activation
+  // promise rejects, and it stays dead until the window is reloaded by hand —
+  // no gopls, no diagnostics. Restarting the extension host when the env
+  // lands is what makes a cold clone work without the manual reload.
+  "direnv.restart.automatic": true,
+
+  "go.toolsManagement.autoUpdate": false,
+  "go.useLanguageServer": true,
+
+  // flake.nix puts GOPATH/GOCACHE inside the workspace, so the module cache
+  // and build cache sit under the project root. Go's own tooling skips dot
+  // directories, but VS Code's watcher and search do not.
+  "files.watcherExclude": {
+    "**/.direnv/**": true,
+    "**/.gocache/**": true,
+    "**/.gopath/**": true
+  },
+  "search.exclude": {
+    "**/.direnv": true,
+    "**/.gocache": true,
+    "**/.gopath": true,
+    "**/vendor": true
+  },
+  "gopls": {
+    "build.directoryFilters": ["-.direnv", "-.gocache", "-.gopath"]
+  }
+}
