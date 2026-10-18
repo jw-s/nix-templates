@@ -1,14 +1,16 @@
-# Design: configuration loading
+# 0000. Layered configuration loading
 
-> **This is a worked example, not a blank form.** Copy it to
-> `docs/design/<feature>.md`, replace the content, and keep the headings. Delete
-> this file once you have a real design doc — a stale example is worse than none.
+> **This is a worked example, not a blank form.** `/design` writes real records
+> in this shape; this one exists so you can see the shape before running it.
+> Delete this file and its index row once you have a real record — a stale
+> example is worse than none.
 >
 > The section that earns its keep is **Rejected alternatives**. Without it, the
 > next session (or the next agent, with no memory of this one) re-opens a
 > settled question and you pay for the decision twice.
 
-Status: accepted · Date: 2026-10-14
+Status: example · Date: 2026-10-14 · Plan:
+[0000](../plans/0000-example-configuration-loading.md)
 
 ## Problem
 

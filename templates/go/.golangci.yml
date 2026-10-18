@@ -30,6 +30,10 @@ linters:
     govet:
       enable:
         - shadow
+        # Catches nil dereferences and impossible nil comparisons that the
+        # type system allows. Distinct from nilerr below: nilerr is about
+        # returning nil after checking err, nilness is about the deref itself.
+        - nilness
 
   exclusions:
     generated: lax

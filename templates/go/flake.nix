@@ -24,7 +24,52 @@
         go = pkgs.go_1_27;
         buildGoModule = pkgs.buildGo127Module;
 
+        # nixpkgs builds gotools against the *default* Go, which lags the
+        # version pinned above. That skew is not a warning you can ignore: a
+        # 1.26-built `modernize` cannot parse a 1.27 source tree, so it reports
+        # "package requires newer Go version", analyses nothing, and still
+        # exits 0 — a check that is silently always green. Rebuilding the
+        # analysers with the pinned toolchain is what makes them mean anything.
+        gotools = pkgs.gotools.override { inherit buildGoModule; };
+
         version = "0.1.0";
+
+        # Mutation testing is the only objective answer to "do these tests
+        # assert anything?", which is the failure mode agent-written Go tests
+        # hit hardest: a test that calls the function, ignores the result and
+        # passes forever. It is not in nixpkgs, so it is pinned here — the
+        # hashes below were resolved once, when this template was written, so
+        # no project using the template ever chases a vendorHash. Bumping the
+        # version means re-resolving both; `make mutate` is the only consumer.
+        gomutants = buildGoModule rec {
+          pname = "gomutants";
+          version = "0.7.0";
+
+          src = pkgs.fetchFromGitHub {
+            owner = "gomutants";
+            repo = "gomutants";
+            tag = "v${version}";
+            hash = "sha256-flHV4fxaKteC50QTTOxyZAn97ypz1xDEtXHf5btxB7s=";
+          };
+
+          vendorHash = "sha256-g+yaVIx4jxpAQ/+WrGKxhVeliYx7nLQe/zsGpxV4Fn4=";
+
+          # Its own suite shells out to `go test` against fixture modules and
+          # wants a module cache, so it cannot run inside the sandbox.
+          doCheck = false;
+
+          ldflags = [
+            "-s"
+            "-w"
+            "-X"
+            "main.version=${version}"
+          ];
+
+          meta = {
+            description = "Mutation testing for Go";
+            mainProgram = "gomutants";
+          };
+        };
 
         # Keep caches and build output out of the derivation so editing them
         # does not invalidate the build.
@@ -38,10 +83,12 @@
             !(builtins.elem base [
               ".direnv"
               ".gocache"
+              ".gomutants-cache.json"
               ".gopath"
               ".idea"
               ".vscode"
               "bin"
+              "mutation-report.json"
               "result"
             ]);
         };
@@ -145,6 +192,12 @@
           # The race detector needs cgo and a C compiler, so this check is the
           # reason gcc is in the dev shell too. It only finds races that the
           # tests actually execute — evidence, not proof. See CLAUDE.md.
+          #
+          # -shuffle=on randomises test order within each package. It costs
+          # nothing and catches the bug class where one test only passes
+          # because an earlier one left package-level state behind — which is
+          # exactly what gets introduced when tests are written a few at a
+          # time rather than all at once.
           race =
             pkgs.runCommand "APPNAME-race"
               {
@@ -157,7 +210,28 @@
                 ${writableSrc}
                 ${hermeticGoEnv}
                 export CGO_ENABLED=1
-                go test -race ./...
+                go test -race -shuffle=on ./...
+                touch "$out"
+              '';
+
+          # Mechanically enforces most of CLAUDE.md's "Go idiom this module
+          # assumes": the dead `i := i` shadow, interface{} over any, manual
+          # loops that slices/maps already cover, hand-rolled min/max. It
+          # exits 3 on findings, so it gates directly, and `make modernize`
+          # applies the same fixes. A rule a tool can enforce does not belong
+          # in prose an agent has to remember.
+          modernize =
+            pkgs.runCommand "APPNAME-modernize"
+              {
+                nativeBuildInputs = [
+                  go
+                  gotools
+                ];
+              }
+              ''
+                ${writableSrc}
+                ${hermeticGoEnv}
+                modernize ./...
                 touch "$out"
               '';
         };
@@ -166,7 +240,7 @@
           packages = [
             go
             pkgs.gopls # editor / LSP
-            pkgs.gotools # goimports, etc.
+            gotools # goimports, modernize, deadcode, stress — pinned-Go build
             pkgs.go-tools # staticcheck
             pkgs.golangci-lint
             pkgs.delve
@@ -174,13 +248,26 @@
             pkgs.nixfmt
             pkgs.jq # the PostToolUse hook parses its stdin with it
             pkgs.gcc # cgo, and `go test -race` refuses to build without a cc
+            pkgs.git # `make mutate --changed-since` and worktree agents need it
+            gomutants # make mutate
+            pkgs.govulncheck # make vuln — needs network, so not a flake check
           ];
 
           # $PWD is not known at eval time, so this has to be a shellHook.
           shellHook = ''
             export GOPATH="$PWD/.gopath"
-            export GOCACHE="$PWD/.gocache"
             export PATH="$GOPATH/bin:$PATH"
+
+            # GOCACHE is deliberately *not* under $PWD. Parallel task agents
+            # each get their own git worktree, and a $PWD-relative cache means
+            # every one of them recompiles the standard library before its
+            # first test runs — which makes parallel slower than sequential.
+            # `go help cache`: "The cache is safe for concurrent invocations of
+            # the go command", so one shared cache across worktrees is both
+            # correct and the whole point. GOPATH stays per-tree; module mode
+            # barely touches it.
+            export GOCACHE="''${XDG_CACHE_HOME:-$HOME/.cache}/APPNAME-go-build"
+            mkdir -p "$GOCACHE"
           '';
         };
 

@@ -23,9 +23,9 @@ func TestRunPrintsVersion(t *testing.T) {
 }
 
 func TestRunRejectsUnknownFlag(t *testing.T) {
-	var stdout strings.Builder
+	var stdout, stderr strings.Builder
 
-	err := run([]string{"-nope"}, &stdout, io.Discard)
+	err := run([]string{"-nope"}, &stdout, &stderr)
 	if err == nil {
 		t.Fatal("run() = nil, want an error for an unknown flag")
 	}
@@ -34,5 +34,13 @@ func TestRunRejectsUnknownFlag(t *testing.T) {
 	}
 	if stdout.Len() != 0 {
 		t.Errorf("stdout = %q, want nothing written on a parse failure", stdout.String())
+	}
+
+	// Asserting that the diagnostic reaches the *injected* stderr, not just
+	// that an error came back. Without this, deleting fs.SetOutput(stderr)
+	// leaves every test green while usage output escapes to the real
+	// os.Stderr — a mutant `make mutate` catches and nothing else does.
+	if !strings.Contains(stderr.String(), "-nope") {
+		t.Errorf("stderr = %q, want the flag package's diagnostic naming -nope", stderr.String())
 	}
 }

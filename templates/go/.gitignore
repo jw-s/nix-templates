@@ -16,6 +16,13 @@
 *.out
 *.prof
 
+# Mutation testing (`make mutate`): incremental verdict cache and report.
+# The cache is a local speed-up keyed on file content — never share or commit
+# it, and never let it decide whether the tests are good.
+/.gomutants-cache.json
+/mutation-report.html
+/mutation-report.json
+
 # Editors
 /.idea/
 

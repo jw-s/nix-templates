@@ -7,9 +7,21 @@
         "hooks": [
           {
             "type": "command",
-            "command": "for t in jq make; do command -v $t >/dev/null 2>&1 || { echo \"APPNAME: $t not found; run 'direnv allow' or 'nix develop'\" 1>&2; exit 2; }; done; f=$(jq -r '.tool_input.file_path // .tool_response.filePath // \"\"'); case \"$f\" in *.go) make dev 1>&2 || exit 2 ;; esac",
-            "statusMessage": "make dev",
+            "command": "for t in jq make; do command -v $t >/dev/null 2>&1 || { echo \"APPNAME: $t not found; run 'direnv allow' or 'nix develop'\" 1>&2; exit 2; }; done; f=$(jq -r '.tool_input.file_path // .tool_response.filePath // \"\"'); case \"$f\" in *.go) d=$(dirname \"${f#$PWD/}\"); make quick PKG=\"./$d\" 1>&2 || exit 2 ;; esac",
+            "statusMessage": "make quick",
             "timeout": 120
+          }
+        ]
+      }
+    ],
+    "SubagentStop": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "command -v make >/dev/null 2>&1 || exit 0; git diff --quiet HEAD -- '*.go' 2>/dev/null && exit 0; make dev 1>&2 || exit 2",
+            "statusMessage": "make dev (subagent)",
+            "timeout": 300
           }
         ]
       }
@@ -19,7 +31,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "command -v make >/dev/null 2>&1 || { echo \"APPNAME: make not found; run 'direnv allow' or 'nix develop'\" 1>&2; exit 2; }; make check 1>&2 || exit 2",
+            "command": "command -v make >/dev/null 2>&1 || { echo \"APPNAME: make not found; run 'direnv allow' or 'nix develop'\" 1>&2; exit 2; }; git rev-parse --git-dir >/dev/null 2>&1 || { make check 1>&2 || exit 2; exit 0; }; if git diff --quiet HEAD -- '*.go' '*.nix' go.mod go.sum vendor flake.lock 2>/dev/null && [ -z \"$(git ls-files --others --exclude-standard -- '*.go' '*.nix')\" ]; then exit 0; fi; make check 1>&2 || exit 2",
             "statusMessage": "make check (nix flake check)",
             "asyncRewake": true,
             "timeout": 900

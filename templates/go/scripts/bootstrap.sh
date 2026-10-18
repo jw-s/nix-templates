@@ -100,9 +100,13 @@ printf '  removed apps.bootstrap from flake.nix\n'
 rm -f scripts/bootstrap.sh
 rmdir scripts 2>/dev/null || true
 
-# Match the dev shell: the Nix store is read-only, so Go needs writable caches.
+# Match the dev shell: the Nix store is read-only, so Go needs writable caches,
+# and GOCACHE is shared rather than $PWD-relative so parallel task agents in
+# separate worktrees do not each recompile the standard library. Using the same
+# path here means this step warms the cache the first `make dev` will read.
 export GOPATH="$PWD/.gopath"
-export GOCACHE="$PWD/.gocache"
+export GOCACHE="${XDG_CACHE_HOME:-$HOME/.cache}/$app_name-go-build"
+mkdir -p "$GOCACHE"
 
 go mod tidy
 go mod vendor
@@ -120,8 +124,8 @@ Done. Next:
 
   $git_step
   direnv allow        # or: nix develop — before opening VS Code
-  make dev            # seconds
   make check          # hermetic gate (nix flake check)
 
-Then read CLAUDE.md before the first agent session.
+Then start the first feature with /design, which walks design -> plan -> build.
+CLAUDE.md has the conventions; 'make help' lists every check.
 EOF
