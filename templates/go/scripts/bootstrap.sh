@@ -126,6 +126,10 @@ Done. Next:
   direnv allow        # or: nix develop — before opening VS Code
   make check          # hermetic gate (nix flake check)
 
-Then start the first feature with /design, which walks design -> plan -> build.
+Then, in an agent session:
+
+  /architecture       once, to say what this system is for
+  /design <feature>   then design -> plan -> build -> harden, per feature
+
 CLAUDE.md has the conventions; 'make help' lists every check.
 EOF

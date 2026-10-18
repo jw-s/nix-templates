@@ -69,6 +69,10 @@ Shape the waves so that:
   rather than to catch.
 - The last wave includes `→ make mutate` over the packages you touched, and
   sets the design record's status to `accepted`.
+- **If the record says it changes the overview**, the last wave has a task to
+  amend `docs/design/ARCHITECTURE.md`, verified by `→ make arch`. It goes last
+  on purpose: the overview should describe what was built, not what was
+  intended. Omit the task when the record says the overview is unaffected.
 - A dependency change (`go get` + `make deps`) is its own task, so the vendored
   tree moves in a commit that touches nothing else.
 

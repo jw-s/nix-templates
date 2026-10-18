@@ -234,6 +234,21 @@
                 modernize ./...
                 touch "$out"
               '';
+
+          # The architecture overview is the one document that claims to
+          # describe the whole system, which is exactly why it rots: nothing
+          # contradicts it. This does. It no-ops when
+          # docs/design/ARCHITECTURE.md is absent, so the overview stays
+          # opt-in — but once it exists, drift is a failing build rather than
+          # something a reader discovers months later.
+          arch = pkgs.runCommand "APPNAME-arch" { } ''
+            cp -r ${src} src
+            cd src
+            if [ -f scripts/arch-check.sh ]; then
+              sh scripts/arch-check.sh
+            fi
+            touch "$out"
+          '';
         };
 
         devShells.default = pkgs.mkShell {

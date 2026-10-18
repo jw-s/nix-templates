@@ -18,25 +18,46 @@ question.
 
 ## Is there an overall design document?
 
-**No, and deliberately not.** There are three places architecture lives here,
-and a fourth that would only duplicate them:
+Yes — [ARCHITECTURE.md](ARCHITECTURE.md), and it is the single entry point.
+Read it, then follow its links here.
+
+Five places architecture lives, each holding what only it can hold:
 
 | | holds | kept honest by |
 | --- | --- | --- |
-| `CLAUDE.md` | standing rules that apply to every feature | review |
+| [ARCHITECTURE.md](ARCHITECTURE.md) | purpose, context, quality goals, cross-cutting concepts, known debt | `make arch` |
 | these records | one decision each, with what lost | this index |
+| `CLAUDE.md` | standing rules that apply to every feature | review |
 | the package layout | the component structure | the compiler |
 | `.golangci.yml` `depguard` | which package may import which | `make check` |
 
-A prose "architecture overview" would be a fifth copy of the third. In a single
-Go module the component structure *is* `internal/`, `go doc ./...` renders it,
-and import cycles are a compile error rather than a review comment. A diagram
-of it starts drifting the first time someone adds a package.
+The division that matters: **the overview holds what the code cannot say.**
+Purpose, the constraints that shaped the thing, how a concern is handled
+everywhere. It must not hold a package list, type definitions or a dependency
+graph, because `go list ./...`, `go doc ./...` and the compiler hold those
+accurately and a prose copy is wrong within a month.
 
-An overview document earns its place when the system stops being one module —
-several services, or a boundary a reader cannot see by running `go list`. At
-that point write one, and put it at `docs/design/ARCHITECTURE.md` so it sits
-next to the decisions that produced it. Until then, this index is the overview.
+That is also why a diagram of the package structure is a bad idea while a
+paragraph on *why the layers are these layers* is a good one. One of them the
+compiler can contradict; the other it cannot.
+
+### What stops it rotting
+
+An overview rots because nothing contradicts it. `make arch` does — it is a
+`nix flake check` check, so drift fails the build rather than waiting to
+mislead someone. It verifies:
+
+1. every package the document names still exists,
+2. every top-level `internal/` package is mentioned somewhere,
+3. every design record it links is really there.
+
+It no-ops when `ARCHITECTURE.md` is absent, so the overview is opt-in. Delete
+the file if you do not want one.
+
+And the update path is a task, not a good intention: `/design` decides whether
+a record changes the overview and records the answer, then `/plan` puts the
+amendment in the **last** wave — after the code exists, so the document
+describes what was built rather than what was hoped for.
 
 ## Relationships between records
 

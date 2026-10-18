@@ -31,28 +31,39 @@ Go + Nix. What it gives you:
 
 | | |
 | --- | --- |
-| `/design`, `/plan`, `/build`, `/harden` | the golden path: decision record → waves of verifiable tasks → parallel execution → quality pass |
+| `/architecture`, `/design`, `/plan`, `/build`, `/harden` | the golden path: system overview → decision record → waves of verifiable tasks → parallel execution → quality pass |
 | `make quick` / `make dev` | per-edit and per-batch feedback, seconds, wired to the hooks |
 | `make check` | `nix flake check`: build, lint, fmt, race, modernize — CI and the `Stop` hook use the same command |
 | `make mutate` | mutation testing via a pinned `gomutants`: does the test suite assert anything? |
 | `flake.nix` | `buildGo127Module`, `vendorHash = null` with `vendor/` committed, version stamped via `ldflags` |
 | `CLAUDE.md` / `AGENTS.md` | the expensive-to-discover facts, plus Go idiom and memory-model references |
-| `docs/design/`, `docs/plans/` | numbered records with an index, and one worked example each |
+| `docs/design/`, `docs/plans/` | an architecture overview whose drift fails the build, numbered records with an index, one worked example each |
 | `.claude/agents/` | four single-purpose quality agents, each anchored to one command |
 | `.claude/settings.json` | hooks so a session cannot end over a red tree |
 
 ### The golden path
 
 ```
-/design <what>   docs/design/NNNN-*.md    the decision, and what lost
-/plan NNNN       docs/plans/NNNN-*.md     waves of tasks, each with its proof command
-/build NNNN                               executes; parallel within a wave, worktree per task
-/harden                                   mutation, concurrency, API, invariant drift
+/architecture <idea>  docs/design/ARCHITECTURE.md  what the system is for (run once)
+/design <what>        docs/design/NNNN-*.md        the decision, and what lost
+/plan NNNN            docs/plans/NNNN-*.md         waves of tasks, each with its proof command
+/build NNNN                                        executes; parallel within a wave, worktree per task
+/harden                                            mutation, concurrency, API, invariant drift
 ```
 
 Each stops where the next begins. A design implemented in the same breath never
 got reviewed; a task without a verification command is still design work; and a
 green gate says the code works, not that the tests are worth anything.
+
+`ARCHITECTURE.md` is the single entry point for an overview, and the one
+document that claims to describe the whole system — which is exactly why it
+rots. So `make arch` is a `nix flake check` check: add a package without
+describing it, or describe one you deleted, and the build goes red. It holds
+purpose, context, quality goals and cross-cutting concepts, and deliberately
+**not** a package list or dependency graph, because `go list ./...` and the
+compiler hold those accurately. Amendments arrive as the last task of a plan,
+after the code exists, so it describes what was built. It is opt-in: delete the
+file and the check no-ops.
 
 **Relation to spec-driven development.** The artifacts deliberately match the
 conventions, so plans read the same to anyone arriving from

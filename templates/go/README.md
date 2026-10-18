@@ -28,22 +28,26 @@ make build          # ./bin/APPNAME, fast and unstamped
 ```
 cmd/APPNAME/        thin main: flags, wiring, exit codes
 internal/           all logic; compiler-enforced private
-docs/design/        what was decided and what was rejected, numbered + indexed
+docs/design/        ARCHITECTURE.md + numbered decision records, indexed
 docs/plans/         waves of tasks, each carrying its verification command
-.claude/skills/     /design, /plan, /build, /harden
+.claude/skills/     /architecture, /design, /plan, /build, /harden
 .claude/agents/     one agent per quality signal
 ```
 
 ## Working on it
 
-Four commands, in order:
+```
+/architecture <idea>   -> docs/design/ARCHITECTURE.md  what the system is for (rare)
+/design <what>         -> docs/design/NNNN-*.md        the decision, and what lost
+/plan NNNN             -> docs/plans/NNNN-*.md         waves of verifiable tasks
+/build NNNN                                            executes, parallel per wave
+/harden                                                is it actually any good?
+```
 
-```
-/design <what you want>   -> docs/design/NNNN-*.md   the decision, and what lost
-/plan NNNN                -> docs/plans/NNNN-*.md    waves of verifiable tasks
-/build NNNN                                          executes, parallel per wave
-/harden                                              is it actually any good?
-```
+`ARCHITECTURE.md` is the single entry point — read it first, then follow its
+links. `make arch` fails the build when it stops describing the real tree, so
+it stays worth reading. Run `/architecture` once at the start; after that,
+amendments arrive as the last task of a plan.
 
 Each stops where the next begins, which is the point: a design implemented in
 the same breath never got reviewed, and a green gate tells you the code works,

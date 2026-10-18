@@ -24,7 +24,13 @@ that erases the old reasoning.
 
 ## 2. Ask only what you cannot work out
 
-Read `CLAUDE.md` and the code this touches first. Then ask the user **at most
+Read `docs/design/ARCHITECTURE.md` first if it exists — it holds the purpose,
+the quality goals and the cross-cutting concepts, and a decision that
+contradicts one of those is a bigger conversation than a single record. If it
+does not exist and this decision is about the shape of the whole system rather
+than one part of it, say so and offer `/architecture` instead.
+
+Then read `CLAUDE.md` and the code this touches. Then ask the user **at most
 three questions**, and only where the answer changes the *design* rather than
 the implementation.
 
@@ -99,6 +105,19 @@ importable, and import cycles are a compile error.
 
 Add a row to the table in `docs/design/README.md`, status `proposed`. Leave the
 Plan column empty — `/plan` fills it in.
+
+Then decide whether this record changes the **overview**, and say which:
+
+- **New or changed cross-cutting concept**, a new external system, a new
+  quality goal, or a new layer — `docs/design/ARCHITECTURE.md` needs amending.
+  Do not amend it now; it belongs in the plan's last wave, after the code
+  exists and you know what you actually built. Note it in the record's
+  Consequences so `/plan` picks it up.
+- **A decision inside one existing part** — the overview is unaffected. Say so
+  explicitly; "no overview change" is useful information, not a non-answer.
+
+The overview is the single entry point, so a decision that changes the system
+and does not reach it leaves the entry point lying.
 
 ## 5. Check it is ready to plan against
 

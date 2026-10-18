@@ -4,10 +4,11 @@ Go + Nix. Module path `MODULE_PATH`, one binary at `cmd/APPNAME`.
 
 ## The golden path
 
-Four commands, in order. Each one stops where the next begins.
+Each command stops where the next begins.
 
 | | | |
 | --- | --- | --- |
+| `/architecture <idea>` | writes `docs/design/ARCHITECTURE.md` — purpose, context, quality goals, cross-cutting concepts | **rarely**: at project start, or when a decision changes the system's shape |
 | `/design <what>` | writes `docs/design/NNNN-*.md` — the decision, and the rejected alternatives | before any non-trivial change |
 | `/plan NNNN` | writes `docs/plans/NNNN-*.md` — waves of tasks, each carrying its verification command | once the design is agreed |
 | `/build NNNN` | executes the plan wave by wave, parallel within a wave | once the plan is agreed |
@@ -16,6 +17,12 @@ Four commands, in order. Each one stops where the next begins.
 The split is the point. A design implemented in the same breath never got
 reviewed; a task without a verification command is still design work; and a
 green gate says the code works, not that the tests are any good.
+
+`/architecture` is the odd one out: run it once, then leave it alone. Per-record
+amendments arrive through the plan's last wave, not by re-running it — an
+overview rewritten every feature is one nobody trusts. `docs/design/README.md`
+explains the division of labour between the overview, the records, this file,
+and the compiler.
 
 Small changes do not need all four. A one-line fix needs none of them — but if
 you find yourself wanting to skip `/design` on something that is *not* small,
@@ -27,7 +34,8 @@ that is the signal to write the record, not to skip it.
 | --- | --- | --- |
 | `make dev` | `gofmt -l`, `go vet`, `go test -shuffle=on ./...` | after a batch of edits; seconds |
 | `make quick PKG=./x` | same, but tests one package and builds the tree | wired to the `PostToolUse` hook |
-| `make check` | `nix flake check` — build, lint, fmt, race, modernize, hermetically | before claiming done |
+| `make check` | `nix flake check` — build, lint, fmt, race, modernize, arch, hermetically | before claiming done |
+| `make arch` | does `ARCHITECTURE.md` still describe the real tree? | after adding or removing a package |
 | `make test PKG=./internal/x ARGS='-run TestName'` | one package or one test | while iterating |
 | `make race` | `go test -race -shuffle=on` | after touching anything concurrent |
 | `make deps` | `go mod tidy && go mod vendor`, then stages them | after **any** dependency change |
@@ -192,9 +200,17 @@ Prefer these over recalling Go trivia; all are current for 1.27.
 
 ## Workflow
 
-Design before code, and write it down. `/design` and `/plan` produce these; the
-formats are documented in `docs/design/README.md`.
+Design before code, and write it down. `/architecture`, `/design` and `/plan`
+produce these; the formats and the division between them are documented in
+`docs/design/README.md`.
 
+0. **`docs/design/ARCHITECTURE.md`** — the single entry point: what the system
+   is for, what it talks to, the quality goals that override convenience, and
+   how concerns cut across packages. It holds what the code *cannot* say, and
+   deliberately not a package list or a dependency graph — `go list ./...` and
+   the compiler hold those accurately, and a prose copy goes stale. `make arch`
+   fails the gate when it stops matching the tree, which is the only reason it
+   can be trusted as an entry point.
 1. **`docs/design/NNNN-<slug>.md`** — the problem, the chosen approach, the
    rejected approaches **and why**, the invariants. The "why not" section is
    what stops the next session relitigating a settled decision. Numbered,

@@ -5,7 +5,7 @@
 #   make check  — nix flake check. The source of truth: Stop hook, CI, pre-commit.
 
 .DEFAULT_GOAL := help
-.PHONY: help dev quick check fmt test build run deps update clean race modernize mutate mutate-all vuln deadcode stress
+.PHONY: help dev quick check arch fmt test build run deps update clean race modernize mutate mutate-all vuln deadcode stress
 
 APP      := APPNAME
 GO       ?= go
@@ -77,6 +77,9 @@ check: ## Hermetic gate: build, lint, fmt, race and tests under Nix
 fmt: ## Rewrite Go and Nix files in place
 	gofmt -w $(GO_FILES)
 	nixfmt ./*.nix
+
+arch: ## Check docs/design/ARCHITECTURE.md still describes the real tree
+	@sh scripts/arch-check.sh && echo "architecture overview matches the tree"
 
 # ---------------------------------------------------------------------------
 # Quality targets. None of these are in `make check`: mutate takes minutes and
