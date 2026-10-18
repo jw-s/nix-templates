@@ -25,6 +25,63 @@ Templates cannot interpolate — `nix flake init` copies files verbatim — so t
 tree lands with `APPNAME` and `MODULE_PATH` placeholders and `nix run
 .#bootstrap` fills them in, vendors dependencies, and removes itself.
 
+## Rebase: merging later template changes into an existing project
+
+A template is normally a one-shot copy — the project and the template drift
+apart from the moment it is stamped, and every later improvement here has to be
+hand-copied, which in practice means never. So bootstrap records which revision
+of this repo the project came from in `.template.json`, and the project keeps a
+`rebase` app that uses it:
+
+```sh
+make rebase ARGS='--dry-run'    # or: nix run .#rebase -- --dry-run
+make rebase
+```
+
+The mechanism is the standard one, the same as
+[cruft](https://github.com/cruft/cruft) and
+[copier](https://github.com/copier-org/copier) use: a three-way merge with the
+template as the common ancestor. Both the recorded revision and the target
+revision are materialised and *rendered* — placeholders substituted exactly as
+bootstrap did, so a file is only reported as changed when the template really
+changed it — and the project's own copy is the third side. `git merge-file`
+merges each file, so local edits survive and real collisions arrive as the
+conflict markers every editor and agent already understands. The implementation
+is one shell script — ~330 lines of it code, the rest the reasoning — with no
+Python, no CLI to install and nothing to pin:
+`templates/go/scripts/rebase.sh`.
+
+Per file it either takes the change, merges it, or refuses and says why:
+
+| | |
+| --- | --- |
+| unchanged upstream | left alone, whatever the project did to it |
+| changed upstream, untouched here | taken |
+| changed on both sides | three-way merged; conflict markers if the lines collide |
+| deleted here | left deleted — not resurrected |
+| deleted upstream | removed only if the project never touched it |
+| `flake.lock`, `go.sum`, `vendor/` | never merged; `make update` / `make deps` regenerate them |
+
+Everything lands as unstaged working-tree changes, so `git diff` is the review
+and `git restore .` is the undo button — which is why it refuses to run over
+uncommitted changes to tracked files. It exits non-zero when conflicts remain,
+like `git merge` does.
+
+**For a project stamped before this existed**, there is no `.template.json` and
+no rebase app. Re-running `nix flake init -t github:jw-s/nix-templates#go`
+stamps in only what is missing — which is exactly those two files — and then:
+
+```sh
+git add -A        # Nix cannot see untracked files
+bash scripts/rebase.sh --from <the rev you started from> --dry-run
+```
+
+The merge brings `flake.nix` and the `Makefile` forward with it, so the app and
+`make rebase` exist from then on. `--from` is needed only that first time.
+`.template.json` is provenance, not configuration: hand-editing the revision
+either re-applies changes the project already has or silently skips ones it
+does not.
+
 ## templates/go
 
 Go + Nix. What it gives you:
@@ -40,6 +97,7 @@ Go + Nix. What it gives you:
 | `docs/design/`, `docs/plans/` | an architecture overview whose drift fails the build, numbered records with an index, one worked example each |
 | `.claude/agents/` | four single-purpose quality agents, each anchored to one command |
 | `.claude/settings.json` | hooks so a session cannot end over a red tree |
+| `make rebase` | three-way merge this template's later changes into the project |
 
 ### The golden path
 

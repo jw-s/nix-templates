@@ -288,6 +288,38 @@
 
         formatter = pkgs.nixfmt;
 
+        # Merging the template's later changes back in:
+        #
+        #   nix run .#rebase -- --dry-run
+        #
+        # Unlike apps.bootstrap this one stays, because a template is
+        # otherwise a one-shot copy and this project would be frozen at the
+        # revision it was stamped from. `nix` itself is deliberately *not* in
+        # runtimeInputs: fetching a flake is the host daemon's job, and a
+        # second nix on PATH is a version-skew trap. scripts/rebase.sh
+        # explains the three-way merge it does.
+        apps.rebase = {
+          type = "app";
+          meta.description = "Three-way merge the template's later changes into this project";
+          program = pkgs.lib.getExe (
+            pkgs.writeShellApplication {
+              name = "rebase";
+              runtimeInputs = [
+                pkgs.coreutils
+                pkgs.diffutils # cmp
+                pkgs.findutils
+                pkgs.gawk
+                pkgs.git # `git merge-file` is the merge
+                pkgs.gnugrep
+                pkgs.gnused
+                pkgs.jq # .template.json
+                pkgs.nixfmt # renders flake.nix the way bootstrap left it
+              ];
+              text = builtins.readFile ./scripts/rebase.sh;
+            }
+          );
+        };
+
         # BOOTSTRAP-START — `nix run .#bootstrap` deletes this block and
         # scripts/bootstrap.sh once the placeholders are filled in.
         apps.bootstrap = {

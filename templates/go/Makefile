@@ -5,7 +5,7 @@
 #   make check  — nix flake check. The source of truth: Stop hook, CI, pre-commit.
 
 .DEFAULT_GOAL := help
-.PHONY: help dev quick check arch fmt test build run deps update clean race modernize mutate mutate-all vuln deadcode stress
+.PHONY: help dev quick check arch fmt test build run deps update rebase clean race modernize mutate mutate-all vuln deadcode stress
 
 APP      := APPNAME
 GO       ?= go
@@ -148,6 +148,13 @@ deps: ## Re-tidy and re-vendor, and stage the result. Required after any depende
 
 update: ## Update flake.lock. The only sanctioned way to move pins.
 	nix flake update
+
+rebase: ## Merge the template's later changes in. Start with ARGS='--dry-run'.
+	@# Three-way merge against the template revision in .template.json. See
+	@# scripts/rebase.sh. `nix run` reads the git tree, so an untracked
+	@# scripts/rebase.sh is invisible to it — `git add -A` first, or run
+	@# `bash scripts/rebase.sh` directly.
+	nix run .#rebase -- $(ARGS)
 
 clean: ## Remove build output
 	rm -rf bin result .gomutants-cache.json mutation-report.json mutation-report.html

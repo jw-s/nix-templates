@@ -1,0 +1,8 @@
+{
+  "template": "github:jw-s/nix-templates",
+  "attr": "go",
+  "rev": null,
+  "app_name": "APPNAME",
+  "module_path": "MODULE_PATH",
+  "updated": null
+}

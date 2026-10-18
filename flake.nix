@@ -20,7 +20,9 @@
             ```
 
             That rewrites the placeholders, renames `cmd/APPNAME/`, vendors
-            dependencies, and removes itself. Then:
+            dependencies, records this template's revision in
+            `.template.json` — which is what later lets `nix run .#rebase`
+            merge template changes back in — and removes itself. Then:
 
             ```
             git init && git add -A && git commit -m "init"

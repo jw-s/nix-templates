@@ -40,6 +40,7 @@ that is the signal to write the record, not to skip it.
 | `make race` | `go test -race -shuffle=on` | after touching anything concurrent |
 | `make deps` | `go mod tidy && go mod vendor`, then stages them | after **any** dependency change |
 | `make update` | `nix flake update` | only when deliberately moving pins |
+| `make rebase ARGS='--dry-run'` | three-way merge the template's later changes in | occasionally, on a clean tree |
 | `make run ARGS='-version'` | run from source | manual check |
 
 `make check` is the gate. `make dev` is a fast approximation of it, not a
@@ -94,6 +95,16 @@ assumes you are inside it. If `go` is not on `PATH`, run `nix develop` first.
   `pkgs.gotools.override` in `flake.nix` is what makes it mean anything, so do
   not "simplify" it back to `pkgs.gotools`.
 - **`flake.lock` moves only via `make update`.** Never edit it by hand.
+- **`.template.json` is provenance, not configuration.** It records the
+  template revision this project was stamped from, and `make rebase` is the
+  only thing that should move it: the recorded revision is the common ancestor
+  for the three-way merge, so editing it by hand either re-applies changes that
+  are already here or skips ones that are not. `nix run .#rebase -- --dry-run`
+  classifies every file and writes nothing; the real run leaves ordinary
+  unstaged changes, with `git merge-file` conflict markers where the template
+  and this project changed the same lines. `flake.lock`, `go.sum` and `vendor/`
+  are never merged — they are generated, so `make update` and `make deps`
+  regenerate them instead.
 - **Version stamping goes through `internal/version`.** `ldflags` in `flake.nix`
   sets it; a binary reporting `dev` did not come from `nix build`.
 - Generated or ignored, never commit: `result`, `bin/`, `.direnv/`, `.gopath/`,

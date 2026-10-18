@@ -32,6 +32,7 @@ docs/design/        ARCHITECTURE.md + numbered decision records, indexed
 docs/plans/         waves of tasks, each carrying its verification command
 .claude/skills/     /architecture, /design, /plan, /build, /harden
 .claude/agents/     one agent per quality signal
+.template.json      which template revision this was stamped from
 ```
 
 ## Working on it
@@ -112,5 +113,22 @@ No hash to update, and `nix build` works offline. `make deps` also *stages*
 vendor directory git has never seen is absent from the build entirely and the
 gate fails with "inconsistent vendoring" while the tree looks correct on disk.
 For the same reason `make check` stops if anything is untracked.
+
+## Keeping up with the template
+
+This project was stamped from a template, and `.template.json` records which
+revision. That is what makes later template changes mergeable rather than lost:
+
+```sh
+make rebase ARGS='--dry-run'   # classify every file, write nothing
+make rebase                    # apply it
+```
+
+A three-way merge with the recorded revision as the common ancestor, so local
+edits survive and genuine collisions arrive as conflict markers. `git diff` is
+the review and `git restore .` abandons the lot, so run it on a clean tree.
+Generated files (`flake.lock`, `go.sum`, `vendor/`) are never merged —
+`make update` and `make deps` regenerate those. `scripts/rebase.sh` documents
+the rest.
 
 See `CLAUDE.md` for the reasoning and the rest of the project conventions.

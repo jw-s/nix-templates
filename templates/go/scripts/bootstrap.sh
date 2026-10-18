@@ -9,27 +9,62 @@
 
 usage() {
   cat >&2 <<'EOF'
-Usage: nix run .#bootstrap -- <module-path>
+Usage: nix run .#bootstrap -- [--template <flake-ref>] <module-path>
 
-  <module-path>  Go module path, e.g. github.com/you/yourproject
-                 Its last element becomes the binary name.
+  <module-path>      Go module path, e.g. github.com/you/yourproject
+                     Its last element becomes the binary name.
+  --template <ref>   Where this template came from, recorded in
+                     .template.json so `nix run .#rebase` can merge later
+                     template changes in. Default: github:jw-s/nix-templates
 EOF
 }
 
-case "${1-}" in
-  -h | --help)
-    usage
-    exit 0
-    ;;
-esac
+template_ref="github:jw-s/nix-templates"
+module_path=""
 
-if [ "$#" -ne 1 ]; then
-  echo "bootstrap: expected exactly one argument, got $#" >&2
+while [ "$#" -gt 0 ]; do
+  case "$1" in
+    -h | --help)
+      usage
+      exit 0
+      ;;
+    --template)
+      if [ "$#" -lt 2 ]; then
+        echo "bootstrap: --template needs a flake reference" >&2
+        usage
+        exit 2
+      fi
+      template_ref="$2"
+      shift 2
+      ;;
+    --template=*)
+      template_ref="${1#*=}"
+      shift
+      ;;
+    -*)
+      echo "bootstrap: unknown option $1" >&2
+      usage
+      exit 2
+      ;;
+    *)
+      if [ -n "$module_path" ]; then
+        echo "bootstrap: expected exactly one module path" >&2
+        usage
+        exit 2
+      fi
+      module_path="$1"
+      shift
+      ;;
+  esac
+done
+
+if [ -z "$module_path" ]; then
+  echo "bootstrap: no module path given" >&2
   usage
   exit 2
 fi
 
-module_path="${1%/}"
+module_path="${module_path%/}"
 app_name="${module_path##*/}"
 
 if ! printf '%s' "$module_path" | grep -Eq '^[A-Za-z0-9][A-Za-z0-9._~/-]*$'; then
@@ -79,6 +114,12 @@ mapfile -t files < <(
 )
 
 for file in "${files[@]}"; do
+  # scripts/rebase.sh is the one file that has to keep the placeholders
+  # literal: it is the code that substitutes them, in the template trees it
+  # renders. Its own render step skips this path for the same reason.
+  if [ "$file" = ./scripts/rebase.sh ]; then
+    continue
+  fi
   if grep -q -e MODULE_PATH -e APPNAME "$file"; then
     # '|' as the delimiter because module paths contain '/'.
     sed -i -e "s|MODULE_PATH|$module_path|g" -e "s|APPNAME|$app_name|g" "$file"
@@ -89,6 +130,40 @@ done
 if [ "$app_name" != APPNAME ]; then
   mv cmd/APPNAME "cmd/$app_name"
   printf '  renamed cmd/APPNAME -> cmd/%s\n' "$app_name"
+fi
+
+# Record where this tree came from, so `nix run .#rebase` can three-way merge
+# later template changes in. `nix flake init` tells the project nothing about
+# its own origin — not even which flake it was — so the revision has to be
+# re-resolved here. That is the revision of the template *now*, which is the
+# one you just stamped from unless minutes passed in between; pass --template
+# with a pinned reference if you initialised from an older one.
+template_rev=""
+if command -v nix >/dev/null 2>&1; then
+  template_rev="$(nix flake metadata --json --refresh "$template_ref" 2>/dev/null |
+    jq -r '.locked.rev // empty' || true)"
+fi
+
+jq -n \
+  --arg template "$template_ref" \
+  --arg rev "$template_rev" \
+  --arg app_name "$app_name" \
+  --arg module_path "$module_path" \
+  --arg updated "$(date -u +%Y-%m-%dT%H:%M:%SZ)" \
+  '{
+     template: $template,
+     attr: "go",
+     rev: (if $rev == "" then null else $rev end),
+     app_name: $app_name,
+     module_path: $module_path,
+     updated: $updated
+   }' >.template.json
+
+if [ -n "$template_rev" ]; then
+  printf '  recorded template %s at %s in .template.json\n' "$template_ref" "${template_rev:0:7}"
+else
+  printf '  .template.json records no revision — %s has none (dirty or local checkout).\n' "$template_ref" >&2
+  printf '  nix run .#rebase will need --from <rev> the first time.\n' >&2
 fi
 
 # Remove this app from the flake, then re-format: deleting the block leaves a
