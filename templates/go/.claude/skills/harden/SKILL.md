@@ -3,6 +3,7 @@ name: harden
 description: Run the quality agents over the current change — mutation testing, concurrency proof, API review, invariant audit. Use after make check is green, when the code works but you do not yet trust it.
 argument-hint: [optional package or path to scope to]
 disable-model-invocation: true
+allowed-tools: Bash(make check *) Bash(git diff *) Bash(tail *) Bash(echo *)
 license: MIT
 ---
 

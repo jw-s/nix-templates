@@ -2,6 +2,7 @@
 name: plan
 description: Turn a design record into a wave-grouped task list, where every task carries the command that proves it is done. Use after /design, before writing code.
 argument-hint: [design record number, e.g. 0001]
+allowed-tools: Bash(ls *)
 license: MIT
 ---
 

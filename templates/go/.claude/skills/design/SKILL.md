@@ -2,6 +2,7 @@
 name: design
 description: Start a feature by writing its design record — the problem, the chosen approach, the rejected alternatives and why. Use at the start of any non-trivial change, before writing code.
 argument-hint: [what you want to build]
+allowed-tools: Bash(cat *) Bash(sed *) Bash(echo *)
 license: MIT
 ---
 

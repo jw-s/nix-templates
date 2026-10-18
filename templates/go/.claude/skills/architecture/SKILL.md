@@ -2,6 +2,7 @@
 name: architecture
 description: Write or revise docs/design/ARCHITECTURE.md — the single entry point describing what the system is for, its constraints, and how concerns cut across packages. Use at project start, or when a decision changes the shape of the system.
 argument-hint: [the idea, or what changed]
+allowed-tools: Bash(ls *) Bash(echo *) Bash(go list *)
 license: MIT
 ---
 

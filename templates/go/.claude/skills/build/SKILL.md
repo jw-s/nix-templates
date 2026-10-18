@@ -3,6 +3,7 @@ name: build
 description: Execute a plan from docs/plans/ wave by wave — parallel within a wave, sequential across. Use after /plan, when the plan's tasks each carry a verification command.
 argument-hint: [plan number, e.g. 0001]
 disable-model-invocation: true
+allowed-tools: Bash(git status *) Bash(git rev-parse *) Bash(head *) Bash(echo *)
 license: MIT
 ---
 
