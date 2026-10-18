@@ -8,6 +8,13 @@
 > The section that earns its keep is **Rejected alternatives**. Without it, the
 > next session (or the next agent, with no memory of this one) re-opens a
 > settled question and you pay for the decision twice.
+>
+> Note what this record does **not** contain: the fields of `Config`, the env
+> var names, the error strings. One signature pins the decision; the rest is
+> the code's job. In Go the typed contract *is* the code, so a prose copy of a
+> struct is a second version of one truth where only the first is
+> compiler-checked. Under two pages is the target, and it is a ceiling rather
+> than a coincidence.
 
 Status: example · Date: 2026-10-14 · Plan:
 [0000](../plans/0000-example-configuration-loading.md)

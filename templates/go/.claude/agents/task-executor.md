@@ -11,6 +11,19 @@ Another agent is working on the sibling tasks in parallel, in its own worktree.
 
 Your prompt names the task, the files it `owns:`, and its verification command.
 
+<!--
+`model: inherit` above is load-bearing, and pinning it to a cheaper model is
+not a free saving. Design records here are deliberately prose plus one
+signature, with no duplicated type contracts, because on frontier models the
+encoding of architectural information barely affects output quality — prose is
+as good as typed contracts and far cheaper to maintain. That equivalence does
+not hold for weaker models, where explicit contracts are worth multiples. So
+the thin-design choice and the model choice are coupled: pin this to a small
+model and the design format has to get heavier to compensate. Change both
+together or neither.
+-->
+
+
 ## Rules that are not negotiable
 
 **Write only to the files in your `owns:` list.** That list is what made it

@@ -61,9 +61,9 @@ tasks, and the phases map as `/design` ≈ `constitution`+`specify`, `/plan` ≈
 `plan`+`tasks`, `/build` ≈ `implement`. The implementation does **not** match —
 spec-kit ships ~136 KB of command prompts and ~1,900 lines of runtime bash
 installed by a Python CLI, which is both unpinnable from a flake and larger
-than this entire template. Each skill here is under 80 lines of markdown that
-reads a plan file and runs `make` targets, so porting it to another harness is
-a copy-paste. Nothing stops you running `uvx specify init --here` on top if you
+than this entire template. All four skills here total ~330 lines of markdown
+that read a plan file and run `make` targets — spec-kit's `specify.md` alone is
+18 KB — so porting them to another harness is a copy-paste. Nothing stops you running `uvx specify init --here` on top if you
 want the full thing; the reverse is not true, since spec-kit wants to own your
 branch model and docs tree.
 

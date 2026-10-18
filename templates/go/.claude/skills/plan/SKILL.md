@@ -11,9 +11,19 @@ Build the plan for design record **$ARGUMENTS**.
 ls docs/design/ docs/plans/ 2>/dev/null
 ```
 
-Read the matching `docs/design/NNNN-*.md` in full. If it has no **Rejected
-alternatives** section it is not finished — send it back to `/design` rather
-than planning against it.
+Read the matching `docs/design/NNNN-*.md` in full, and send it back to
+`/design` rather than planning against it if either holds:
+
+- **No Rejected alternatives section.** It is not finished.
+- **Invariants that are not checkable.** "Fast", "clean", "robust" are
+  adjectives, not invariants. The invariants are the input this skill depends
+  on most — each one should become a test — so a vague one produces a task with
+  no honest verification command, which is the failure this whole format exists
+  to prevent. Say which invariant, and what it would need to say instead.
+
+Treat the record as the specification, not the conversation that produced it.
+If the user tells you something here that contradicts the record, stop and ask
+which is right — then get the answer into the record before planning.
 
 ## The two rules
 

@@ -36,5 +36,18 @@ question.
   untangling a supersession later.
 - **Rejected alternatives is the section that earns its keep.** A record
   without it does not prevent anything; it just restates the code in prose.
+- **One to two pages, and that is a ceiling.** The bar for inclusion is whether
+  the decision affects structure, dependencies, interfaces, or non-functional
+  characteristics. Why a function handles an error a particular way does not
+  clear it. More detail is not safer — stacking structural mandates into one
+  document measurably degrades how reliably any single one is honoured.
+- **Name one signature, not a type listing.** No `data-model.md`, no
+  `contracts/` directory. In Go the typed contract is the code; a prose copy
+  drifts, and only the code is compiler-checked. `go doc` renders the real one.
+- **Do not restate `CLAUDE.md`.** Standing rules that apply to every feature
+  live there. This directory is for what is specific to one decision.
 - Implementation detail belongs in the plan, not here. If a line would change
   because of how the code turned out, it is a plan line.
+- Editing a record by hand is normal and expected. The file is the
+  specification; a requirement that only ever existed in a conversation is one
+  the next session will not find.
