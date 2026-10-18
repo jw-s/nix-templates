@@ -76,7 +76,24 @@ Name **one** entry point or signature — the one that makes the decision
 concrete. Not all of them.
 
 Equally, do not restate what `CLAUDE.md` already says. A record that re-derives
-the house style is spending the reader's attention on nothing.
+the house style is spending the reader's attention on nothing. And do not write
+an architecture overview: in a single Go module the component structure is
+`internal/`, and `go doc ./...` renders it.
+
+### Relationships
+
+The header line carries them, by number: `Supersedes`, `Superseded by`,
+`Refines`, `Constrains`, `Relates to`. Write `—` when there are none, so the
+absence is deliberate rather than forgotten. When you supersede a record,
+**edit the old one's header too** — a one-way link rots.
+
+### Invariants about dependency direction become lint rules
+
+If an invariant says one package must not import another, say so in the record
+*and* propose the `depguard` rule for `.golangci.yml`, citing this record's
+number in its `desc`. `make check` then fails naming the decision. Do not
+propose rules for things Go already enforces: a `main` package is not
+importable, and import cycles are a compile error.
 
 ## 4. Register it
 

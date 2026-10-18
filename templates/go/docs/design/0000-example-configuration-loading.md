@@ -17,7 +17,15 @@
 > than a coincidence.
 
 Status: example · Date: 2026-10-14 · Plan:
-[0000](../plans/0000-example-configuration-loading.md)
+[0000](../plans/0000-example-configuration-loading.md) · Relates to: —
+
+<!--
+The header carries the record's relationships, by number: Supersedes,
+Superseded by, Refines, Constrains, Relates to. See docs/design/README.md.
+A real record with no relationships writes "—" rather than omitting the field,
+so the absence is a statement rather than an oversight.
+-->
+
 
 ## Problem
 

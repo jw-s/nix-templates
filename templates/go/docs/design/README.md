@@ -12,9 +12,80 @@ decide this?" — the alternative is reading every file in this directory, which
 under token pressure means not checking at all and relitigating a settled
 question.
 
-| # | Decision | Status | Plan |
-| --- | --- | --- | --- |
-| [0000](0000-example-configuration-loading.md) | Layered configuration loading | example | [plan](../plans/0000-example-configuration-loading.md) |
+| # | Decision | Status | Plan | Relationships |
+| --- | --- | --- | --- | --- |
+| [0000](0000-example-configuration-loading.md) | Layered configuration loading | example | [plan](../plans/0000-example-configuration-loading.md) | — |
+
+## Is there an overall design document?
+
+**No, and deliberately not.** There are three places architecture lives here,
+and a fourth that would only duplicate them:
+
+| | holds | kept honest by |
+| --- | --- | --- |
+| `CLAUDE.md` | standing rules that apply to every feature | review |
+| these records | one decision each, with what lost | this index |
+| the package layout | the component structure | the compiler |
+| `.golangci.yml` `depguard` | which package may import which | `make check` |
+
+A prose "architecture overview" would be a fifth copy of the third. In a single
+Go module the component structure *is* `internal/`, `go doc ./...` renders it,
+and import cycles are a compile error rather than a review comment. A diagram
+of it starts drifting the first time someone adds a package.
+
+An overview document earns its place when the system stops being one module —
+several services, or a boundary a reader cannot see by running `go list`. At
+that point write one, and put it at `docs/design/ARCHITECTURE.md` so it sits
+next to the decisions that produced it. Until then, this index is the overview.
+
+## Relationships between records
+
+A record names its relationships in the header line, by number. Four are worth
+having; resist adding more, because a vocabulary nobody can remember gets used
+inconsistently and then means nothing.
+
+| | meaning |
+| --- | --- |
+| `Supersedes NNNN` / `Superseded by NNNN` | this replaces that decision. Always write both sides. |
+| `Refines NNNN` | that decision stands; this one settles a question inside it. |
+| `Constrains NNNN` | this one limits the options that one may take later. |
+| `Relates to NNNN` | relevant context, no dependency. The default when unsure. |
+
+`Refines` is the one that answers "do I write a new record or extend the old
+one?" Extend only while it is still `proposed`. Once accepted it is immutable,
+so a follow-on decision is a new record that refines it — which keeps the
+reasoning that led to each step recoverable, instead of flattening it into a
+document that reads as if it were obvious all along.
+
+### Component relationships are lint rules, not diagrams
+
+When a record's invariant is about **which package may depend on which**, it
+does not stay prose. Encode it as a `depguard` rule in `.golangci.yml` and cite
+the record number in the rule's `desc`:
+
+```yaml
+depguard:
+  rules:
+    config-is-a-leaf:
+      files:
+        - "**/internal/config/**"
+      deny:
+        - pkg: MODULE_PATH
+          desc: "ADR 0000: internal/config must not import the rest of the module"
+```
+
+`make check` then fails with the record number in the message, so whoever
+breaks the boundary is told which decision they broke rather than being left to
+discover there was one. `depguard` ships inside `golangci-lint`, so this costs
+no new tool — it is commented out in `.golangci.yml`, waiting for the first
+rule. An architectural rule nothing enforces is a rule that is already
+decaying.
+
+Two things Go already does for you, so do not write rules for them: a `main`
+package cannot be imported at all, and import cycles are a compile error. The
+boundaries worth a `depguard` rule are the ones Go permits but your design
+forbids — "this package is a leaf", "only this layer may reach the database",
+"nothing outside `internal/auth` may import the token parser".
 
 ## Status values
 

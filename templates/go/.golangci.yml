@@ -18,8 +18,38 @@ linters:
     - nilerr # return nil after checking err != nil
     - unconvert # redundant type conversions
     - unparam # unused function parameters and always-same return values
+    # - depguard # uncomment with your first boundary rule; see settings below
 
   settings:
+    # depguard is where an architectural boundary gets *enforced*. A design
+    # record saying "package X must not import Y" is decaying from the moment
+    # it is written unless something checks it, so when a record's invariant is
+    # about dependency direction it becomes a rule here and cites the record
+    # number. `make check` then names the decision that was broken, instead of
+    # leaving the next person to discover there was one.
+    #
+    # Shipped off rather than on, because this template has nothing left for it
+    # to catch: a `main` package cannot be imported at all, so "internal must
+    # not import cmd" is unenforceable by lint and already impossible; and
+    # deprecated stdlib is covered by staticcheck SA1019. A rule that can never
+    # fire is worse than no rule — it reads as protection that is not there.
+    #
+    # Uncomment `depguard` in the enable list above together with your first
+    # real rule. Two traps:
+    #   - `rules: {}` is NOT "no rules". depguard falls back to a built-in
+    #     `Main` list denying everything not explicitly allowed, and the build
+    #     goes red everywhere. Always have at least one named rule.
+    #   - `files` globs need `**/` to match nested packages.
+    # A bare MODULE_PATH in `deny` is how you say "this package is a leaf".
+    #
+    # depguard:
+    #   rules:
+    #     config-is-a-leaf:
+    #       files:
+    #         - "**/internal/config/**"
+    #       deny:
+    #         - pkg: MODULE_PATH
+    #           desc: "ADR 0000: internal/config must not import the rest of the module"
     errcheck:
       # Writes to stdout/stderr at the edges of main() are checked where it
       # matters; blanket enforcement here produces noise, not safety.
