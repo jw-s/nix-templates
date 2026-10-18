@@ -31,14 +31,48 @@ Go + Nix. What it gives you:
 
 | | |
 | --- | --- |
-| `make dev` | gofmt, vet, tests — seconds, wired to the `PostToolUse` hook |
-| `make check` | `nix flake check`: build, lint, fmt, race, tests — CI and the `Stop` hook use the same command |
+| `/design`, `/plan`, `/build`, `/harden` | the golden path: decision record → waves of verifiable tasks → parallel execution → quality pass |
+| `make quick` / `make dev` | per-edit and per-batch feedback, seconds, wired to the hooks |
+| `make check` | `nix flake check`: build, lint, fmt, race, modernize — CI and the `Stop` hook use the same command |
+| `make mutate` | mutation testing via a pinned `gomutants`: does the test suite assert anything? |
 | `flake.nix` | `buildGo127Module`, `vendorHash = null` with `vendor/` committed, version stamped via `ldflags` |
-| `CLAUDE.md` | the expensive-to-discover facts, plus Go idiom and memory-model references for the agent |
-| `docs/design/`, `docs/plans/` | one worked example each |
+| `CLAUDE.md` / `AGENTS.md` | the expensive-to-discover facts, plus Go idiom and memory-model references |
+| `docs/design/`, `docs/plans/` | numbered records with an index, and one worked example each |
+| `.claude/agents/` | four single-purpose quality agents, each anchored to one command |
 | `.claude/settings.json` | hooks so a session cannot end over a red tree |
 
-Two choices worth knowing about before you adopt it:
+### The golden path
+
+```
+/design <what>   docs/design/NNNN-*.md    the decision, and what lost
+/plan NNNN       docs/plans/NNNN-*.md     waves of tasks, each with its proof command
+/build NNNN                               executes; parallel within a wave, worktree per task
+/harden                                   mutation, concurrency, API, invariant drift
+```
+
+Each stops where the next begins. A design implemented in the same breath never
+got reviewed; a task without a verification command is still design work; and a
+green gate says the code works, not that the tests are worth anything.
+
+**Relation to spec-driven development.** The artifacts deliberately match the
+conventions, so plans read the same to anyone arriving from
+[spec-kit](https://github.com/github/spec-kit): `[P]` marks parallel-safe
+tasks, and the phases map as `/design` ≈ `constitution`+`specify`, `/plan` ≈
+`plan`+`tasks`, `/build` ≈ `implement`. The implementation does **not** match —
+spec-kit ships ~136 KB of command prompts and ~1,900 lines of runtime bash
+installed by a Python CLI, which is both unpinnable from a flake and larger
+than this entire template. Each skill here is under 80 lines of markdown that
+reads a plan file and runs `make` targets, so porting it to another harness is
+a copy-paste. Nothing stops you running `uvx specify init --here` on top if you
+want the full thing; the reverse is not true, since spec-kit wants to own your
+branch model and docs tree.
+
+One deliberate divergence: spec-kit's `specify` produces a user-story spec,
+which is a different artifact from a decision record. Design records here keep
+a **Rejected alternatives** section, because an agent re-opening a settled
+question is the failure mode that costs most, and nothing else prevents it.
+
+Three choices worth knowing about before you adopt it:
 
 - **`vendor/` is committed and `vendorHash = null`.** A `vendorHash` has to be
   recovered by building with `lib.fakeHash` and reading the expected value out of
@@ -52,9 +86,19 @@ Two choices worth knowing about before you adopt it:
   to the build and reports "inconsistent vendoring".
 - **No `pkg/`.** It appears nowhere in official Go guidance; `internal/` is
   compiler-enforced and does the job.
+- **`gomutants` is pinned in the flake with resolved hashes.** It is not in
+  nixpkgs, so the template pays the `vendorHash` chase once, here, and no
+  project using the template ever pays it. That buys `make mutate`, which is
+  the only objective answer to "do these tests assert anything?" — it found a
+  real survivor in the template's own starter tests, where deleting
+  `fs.SetOutput(stderr)` left every test green. Bumping its version means
+  re-resolving both hashes.
 
 Go version is pinned in two places that must agree — `go.mod` and
-`buildGo127Module`/`go_1_27` in `flake.nix`.
+`buildGo127Module`/`go_1_27` in `flake.nix`. `gotools` is rebuilt against that
+pinned Go rather than taken as-is, because nixpkgs builds it against the
+default Go and a version-skewed `modernize` analyses nothing while still
+exiting 0.
 
 ## Adding a template
 

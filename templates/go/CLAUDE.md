@@ -2,20 +2,54 @@
 
 Go + Nix. Module path `MODULE_PATH`, one binary at `cmd/APPNAME`.
 
+## The golden path
+
+Four commands, in order. Each one stops where the next begins.
+
+| | | |
+| --- | --- | --- |
+| `/design <what>` | writes `docs/design/NNNN-*.md` — the decision, and the rejected alternatives | before any non-trivial change |
+| `/plan NNNN` | writes `docs/plans/NNNN-*.md` — waves of tasks, each carrying its verification command | once the design is agreed |
+| `/build NNNN` | executes the plan wave by wave, parallel within a wave | once the plan is agreed |
+| `/harden` | mutation testing, concurrency proof, API review, invariant audit | once `make check` is green |
+
+The split is the point. A design implemented in the same breath never got
+reviewed; a task without a verification command is still design work; and a
+green gate says the code works, not that the tests are any good.
+
+Small changes do not need all four. A one-line fix needs none of them — but if
+you find yourself wanting to skip `/design` on something that is *not* small,
+that is the signal to write the record, not to skip it.
+
 ## Commands
 
 | Command | What it does | When |
 | --- | --- | --- |
-| `make dev` | `gofmt -l`, `go vet`, `go test ./...` | after every edit; seconds |
-| `make check` | `nix flake check` — build, lint, fmt, tests, hermetically | before claiming done |
+| `make dev` | `gofmt -l`, `go vet`, `go test -shuffle=on ./...` | after a batch of edits; seconds |
+| `make quick PKG=./x` | same, but tests one package and builds the tree | wired to the `PostToolUse` hook |
+| `make check` | `nix flake check` — build, lint, fmt, race, modernize, hermetically | before claiming done |
 | `make test PKG=./internal/x ARGS='-run TestName'` | one package or one test | while iterating |
-| `make race` | `go test -race` | after touching anything concurrent |
+| `make race` | `go test -race -shuffle=on` | after touching anything concurrent |
 | `make deps` | `go mod tidy && go mod vendor`, then stages them | after **any** dependency change |
 | `make update` | `nix flake update` | only when deliberately moving pins |
 | `make run ARGS='-version'` | run from source | manual check |
 
 `make check` is the gate. `make dev` is a fast approximation of it, not a
 substitute — it skips `golangci-lint`, the race detector and the Nix build.
+
+### Quality commands
+
+These are deliberately **not** in `make check`: `mutate` takes minutes and
+`vuln` needs network, which a Nix sandbox does not have. They answer questions
+the gate cannot, and `/harden` is what runs them as a set.
+
+| Command | What it answers |
+| --- | --- |
+| `make mutate` | do the tests assert anything? Changes the code and checks whether any test notices. Diff-scoped; `make mutate-all` for the tree. |
+| `make stress PKG=./x ARGS='-run TestFoo'` | is this test flaky? 200 parallel runs under `-race`. |
+| `make modernize` | applies the Go-idiom rewrites the gate fails on. |
+| `make vuln` | are the dependencies vulnerable? |
+| `make deadcode` | advisory: unreachable functions. Flags anything not yet wired to `main`, so expect noise mid-feature. |
 
 The dev shell is entered by direnv (`.envrc` → `use flake`). Every command above
 assumes you are inside it. If `go` is not on `PATH`, run `nix develop` first.
@@ -45,6 +79,12 @@ assumes you are inside it. If `go` is not on `PATH`, run `nix develop` first.
 - **The Go version is pinned twice** and must agree: `go 1.27` in `go.mod` and
   `buildGo127Module` / `go_1_27` in `flake.nix`. Bumping one without the other
   breaks the Nix build in a way `make dev` will not catch.
+- **`gotools` is rebuilt against the pinned Go on purpose.** nixpkgs builds it
+  against the *default* Go, which lags. A 1.26-built `modernize` cannot parse a
+  1.27 tree: it prints "package requires newer Go version", analyses nothing,
+  and still **exits 0** — a check that is silently always green. The
+  `pkgs.gotools.override` in `flake.nix` is what makes it mean anything, so do
+  not "simplify" it back to `pkgs.gotools`.
 - **`flake.lock` moves only via `make update`.** Never edit it by hand.
 - **Version stamping goes through `internal/version`.** `ldflags` in `flake.nix`
   sets it; a binary reporting `dev` did not come from `nix build`.
@@ -55,19 +95,21 @@ assumes you are inside it. If `go` is not on `PATH`, run `nix develop` first.
 ## Go idiom this module assumes
 
 Not a style guide — `gofmt`, `go vet` and `golangci-lint` already enforce style,
-and arguing with them is wasted work. These are the places where habits carried
-over from older Go produce code that is redundant or wrong here. `go.mod`
-declares **go 1.27**, so all of it is available.
+and arguing with them is wasted work. `go.mod` declares **go 1.27**, so all of
+it is available.
 
-- **Loop variables are per-iteration** (Go 1.22+). `for i := range xs { go
-  func() { use(i) }() }` captures a distinct `i` each time. The old
-  `i := i` shadow copy before a closure is now dead weight — do not add it, and
-  delete it when touching surrounding code.
-- **`range` accepts an integer**: `for i := range 3`. No `for i := 0; i < 3; i++`.
+**Most of the "write modern Go" rules are now enforced, not advised.** The
+`modernize` check in `make check` fails on the dead `i := i` shadow copy
+(loop variables have been per-iteration since 1.22), on `for i := 0; i < 3;
+i++` where `for i := range 3` works, on `interface{}` instead of `any`, on
+hand-rolled `min`/`max`, and on loops that `slices` or `maps` already cover.
+`make modernize` applies all of them. Do not spend attention remembering this
+list — write it however, and let the tool rewrite it.
+
+What is left is the part no tool checks:
+
 - **`sync.WaitGroup.Go(f)`** (Go 1.25+) replaces `wg.Add(1); go func() { defer
   wg.Done(); … }()`. Caveat from its own docs: `f` must not panic.
-- **`any`, not `interface{}`.** **`min`/`max`** are builtins. Reach for `slices`
-  and `maps` before writing a loop.
 - **Errors wrap, never concatenate.** `fmt.Errorf("reading %s: %w", name, err)`;
   inspect with `errors.Is` / `errors.As`, never by comparing strings.
   `errors.Join` for several. Message style is lowercase with no trailing
@@ -125,6 +167,12 @@ start two goroutines at once says nothing at all. So a concurrency change is not
 done until some test drives the goroutines against each other — that test is the
 verification command for the task.
 
+And a contention test that has passed once has told you little, because
+whether the interleaving that breaks happens is a matter of scheduling luck.
+`make stress PKG=./x ARGS='-run TestFoo'` runs it 200 times in parallel under
+the detector; that is the evidence. The `race-prover` agent exists to do this
+properly — `/harden` dispatches it whenever a diff touches concurrency.
+
 ## References
 
 Prefer these over recalling Go trivia; all are current for 1.27.
@@ -140,34 +188,71 @@ Prefer these over recalling Go trivia; all are current for 1.27.
 | [staticcheck checks](https://staticcheck.dev/docs/checks) | look up an `SA`/`ST` code before silencing it |
 | [Spec](https://go.dev/ref/spec) | for questions about semantics, not style |
 | [Google Go style](https://google.github.io/styleguide/go/) | useful on naming and API shape; not binding here |
+| [gomutants](https://github.com/gomutants/gomutants) | what `make mutate` is, and what each mutant status means |
 
 ## Workflow
 
-Design before code, and write it down:
+Design before code, and write it down. `/design` and `/plan` produce these; the
+formats are documented in `docs/design/README.md`.
 
-1. `docs/design/<feature>.md` — the problem, the chosen approach, the rejected
-   approaches **and why**, the invariants. The "why not" section is what stops
-   the next session relitigating a settled decision.
-2. `docs/plans/<feature>.md` — checkboxes, each carrying the command that proves
-   it is done. A task without a verification command is still design work; push
-   it back a stage rather than guessing.
-3. Work one task per session. Commit at every green state — cheap rollback is
-   what makes delegation safe.
+1. **`docs/design/NNNN-<slug>.md`** — the problem, the chosen approach, the
+   rejected approaches **and why**, the invariants. The "why not" section is
+   what stops the next session relitigating a settled decision. Numbered,
+   indexed in `docs/design/README.md`, never deleted once accepted — a decision
+   that turned out wrong gets superseded, not erased.
+2. **`docs/plans/NNNN-<slug>.md`** — tasks grouped into **waves**, each task
+   carrying the command that proves it is done and the files it `owns:`. A task
+   without a verification command is still design work; push it back a stage
+   rather than guessing.
+3. **Commit at every green state.** Cheap rollback is what makes delegation
+   safe.
 
-See `docs/design/_TEMPLATE.md` and `docs/plans/_TEMPLATE.md` for worked examples
-of both.
+A wave is a parallelism claim: everything in it runs at once, each task in its
+own worktree. Two tasks may share a wave only if they own disjoint files **and**
+disjoint declarations — two tasks adding fields to the same struct conflict at
+merge even from separate worktrees, which is the most expensive place to find
+out. When in doubt, sequence it.
+
+`docs/design/0000-*.md` and `docs/plans/0000-*.md` are worked examples. Delete
+them, and their index row, once you have real ones.
+
+## Agents
+
+`.claude/agents/` holds four single-purpose agents, each owning exactly one
+signal. `/harden` dispatches them as a set; you can also call one directly.
+
+| | owns | writes? |
+| --- | --- | --- |
+| `task-executor` | one plan task | yes, in its own worktree |
+| `test-strengthener` | `make mutate` survivors | tests only |
+| `race-prover` | `make stress`, `-race` | tests only |
+| `api-reviewer` | `go doc`, judgement | no |
+| `invariant-auditor` | the design record | no |
+
+The split is deliberate: each is anchored to a command that returns a verdict
+rather than an opinion, because tool-grounded critique is substantially more
+reliable than an agent reviewing its own work. There is no idiom or formatting
+agent, because `make check` and `make modernize` already do that
+deterministically.
 
 ## Hooks
 
-`.claude/settings.json` wires both commands up:
+`.claude/settings.json` wires the gate up so a session cannot end over a red
+tree:
 
-- `PostToolUse` on `Edit|Write|MultiEdit` runs `make dev`, but only when the
-  edited path ends in `.go` — editing this file should not run the test suite.
-- `Stop` runs `make check` with `asyncRewake`, so the turn ends immediately and
-  the session is only re-woken if the hermetic gate goes red. A blocking variant
-  would stall every turn for as long as `nix flake check` takes.
+- **`PostToolUse`** on `Edit|Write|MultiEdit` runs `make quick PKG=<edited
+  package>`, and only when the edited path ends in `.go` — editing this file
+  should not run the test suite. It tests the edited package but builds the
+  whole tree, because an edit in one package that stops another compiling is
+  the failure this catches and scoped tests would miss.
+- **`SubagentStop`** runs `make dev`, so a parallel task agent cannot return a
+  red tree to the orchestrator. It skips when no `.go` file differs from `HEAD`.
+- **`Stop`** runs `make check` with `asyncRewake`, so the turn ends immediately
+  and the session is only re-woken if the hermetic gate goes red. It skips
+  entirely when nothing Go- or Nix-shaped changed, so a markdown-only turn does
+  not pay for a full `nix flake check`.
 
-Both commands end in `|| exit 2`. That is load-bearing: a hook only blocks or
+All three end in `|| exit 2`. That is load-bearing: a hook only blocks or
 reports back on **exit code 2**, so a plain non-zero exit from `make` would fail
 silently and let a red tree through.
 

@@ -28,9 +28,33 @@ make build          # ./bin/APPNAME, fast and unstamped
 ```
 cmd/APPNAME/        thin main: flags, wiring, exit codes
 internal/           all logic; compiler-enforced private
-docs/design/        what was decided and what was rejected
-docs/plans/         task lists, each item carrying its verification command
+docs/design/        what was decided and what was rejected, numbered + indexed
+docs/plans/         waves of tasks, each carrying its verification command
+.claude/skills/     /design, /plan, /build, /harden
+.claude/agents/     one agent per quality signal
 ```
+
+## Working on it
+
+Four commands, in order:
+
+```
+/design <what you want>   -> docs/design/NNNN-*.md   the decision, and what lost
+/plan NNNN                -> docs/plans/NNNN-*.md    waves of verifiable tasks
+/build NNNN                                          executes, parallel per wave
+/harden                                              is it actually any good?
+```
+
+Each stops where the next begins, which is the point: a design implemented in
+the same breath never got reviewed, and a green gate tells you the code works,
+not that the tests are worth anything.
+
+Plans group tasks into **waves**. Everything in a wave runs at once, each task
+in its own git worktree, which is only safe because every task declares the
+files it `owns:`. Across waves it is sequential.
+
+Small changes do not need any of this. Use it when the change is big enough
+that you would otherwise lose track.
 
 ## Checks
 
@@ -41,7 +65,7 @@ definition of green.
 
 ```sh
 make dev      # fast loop, no Nix
-make race     # go test -race
+make race     # go test -race -shuffle=on
 make check    # the gate
 make fmt      # rewrite Go and Nix files in place
 make deps     # after any dependency change
@@ -50,6 +74,25 @@ make help     # all targets
 
 `make dev` skips `golangci-lint` and the race detector, so it is a fast
 approximation of `make check`, not a substitute for it.
+
+### Quality, which the gate does not cover
+
+`make check` green means the code compiles, is formatted, is race-clean, is
+modern Go and the tests pass. It does **not** mean the tests are any good.
+These answer that, and are deliberately outside the gate — `mutate` takes
+minutes and `vuln` needs network, which a Nix sandbox does not have:
+
+```sh
+make mutate                                   # do the tests assert anything?
+make stress PKG=./internal/x ARGS='-run TestFoo'   # is this test flaky?
+make modernize                                # apply the idiom rewrites
+make vuln                                     # vulnerable dependencies
+```
+
+`make mutate` changes your code and checks whether any test notices. Every
+surviving mutant is a line your tests execute without asserting on — which is
+the single most common weakness in tests written quickly. `/harden` runs these
+as a set.
 
 ## Dependencies
 
