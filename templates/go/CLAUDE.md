@@ -283,6 +283,32 @@ All three end in `|| exit 2`. That is load-bearing: a hook only blocks or
 reports back on **exit code 2**, so a plain non-zero exit from `make` would fail
 silently and let a red tree through.
 
+**Both `Stop` and `SubagentStop` check `stop_hook_active` first and exit 0 if
+it is already `true`.** Claude Code re-invokes a blocking Stop/SubagentStop
+hook every time the model tries to end the turn, up to a hard cap (8 by
+default, `CLAUDE_CODE_STOP_HOOK_BLOCK_CAP`) before giving up anyway — without
+the check, a `make check` that cannot be fixed re-runs `nix flake check` from
+scratch up to 8 times, which is tens of minutes for one stuck turn.
+`stop_hook_active` is true exactly when this invocation is itself the result
+of a previous block, so checking it caps the hook at one real attempt: it
+either fixes the tree or it doesn't, and either way the second pass does not
+re-run the gate.
+
+**`Stop` only lets the retry happen when nobody is driving the session.** It
+reads `permission_mode` from the hook's stdin JSON and `$CLAUDE_CODE_ENTRYPOINT`
+from the environment: `auto` or `bypassPermissions` mode, or an entrypoint of
+`local-agent` (the background agent daemon — `--bg`, `claude agents`,
+cron/scheduled wakeups) or `remote_trigger`, means there is no human present
+to react to a failure — so that's exactly when the self-correction rewake is
+worth it, and the `stop_hook_active` check above still bounds it to one
+attempt. An interactive, human-driven `default`/`plan`/`acceptEdits` session
+gets no automatic retry at all: the first failure is reported and the hook
+exits 0 immediately. The human is already watching, so looping on their
+behalf would just be a retry they didn't ask for in the middle of a session
+they're actively driving — better to surface the red `make check` once and
+let them decide, rather than have Claude silently try again without being
+asked.
+
 If you want the gate to block instead of re-wake, drop `"asyncRewake": true`.
 Either way `jq` and `make` come from the dev shell, so hooks only work in a
 session started inside it.
