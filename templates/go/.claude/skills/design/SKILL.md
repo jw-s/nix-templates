@@ -50,7 +50,44 @@ four. Write `docs/design/NNNN-<kebab-slug>.md` with the headings from
 - **Decision** — the approach, plus the one entry point or type signature that
   pins it down.
 - **Invariants** — what must stay true. These become the tests, so write them
-  as things that can be checked.
+  in a grammar a plan task can cite. Three rules, and nothing more:
+
+  1. An **ID**, `INV-n`, assigned once and never renumbered. A plan task cites
+     the ID, so renumbering re-points the citation at a different requirement
+     without changing a character of the plan.
+  2. One **[EARS](https://alistairmavin.com/ears/) pattern**: `The <system>
+     SHALL` (ubiquitous), `WHEN <trigger>` (event-driven), `WHILE <state>`
+     (state-driven), `WHERE <feature>` (optional), `IF <trigger> THEN`
+     (unwanted behaviour). One behaviour each, and the modal is `SHALL` or
+     `SHALL NOT` — capitalised, because the pattern being visible at a glance
+     is the whole point of a constrained grammar. Exactly one modal per
+     invariant: a bullet asserting two things is discharged by a task that
+     tested either, so the citation stops being a claim. Two behaviours are
+     two invariants — give the second its own ID.
+  3. One **verification method**, in parentheses at the end: **Test**,
+     **Inspection**, **Analysis** or **Demonstration**. This is what tells
+     `/plan` whether the task's proof is a command or a judgement, and it is
+     the honest slot for a check that is not a command.
+
+  At least one invariant is **compositional**: method `Test`, naming two or
+  more of the record's other IDs on one path. Per-feature criteria only ever
+  check features in isolation, and the gap between feature-level and composed
+  pass rates is the dominant failure at systems scale — one measured system
+  passed 100% of feature-level tests and 35% of composed ones. Nothing else in
+  the record asks for a path that crosses two invariants.
+
+  ```markdown
+  - **INV-1** WHEN the config file contains an unknown key, Load SHALL return
+    an error naming that key. (Test)
+  - **INV-2** Load SHALL NOT read process state — no `os.Getenv`, no
+    `os.Exit`, no package-level variables. (Inspection)
+  - **INV-3** WHEN the same key is set at all four layers, Load SHALL return
+    the flag value, with INV-1 validation already applied and no INV-2 process
+    read. (Test, composes INV-1 and INV-2)
+  ```
+
+  See `docs/design/README.md`'s Conventions section for why this format
+  exists and what it deliberately leaves unenforced.
 - **Rejected alternatives** — at least two, each with the reason it lost. This
   is the section that earns the record its keep; without it a record just
   restates the code in prose.
@@ -125,9 +162,12 @@ and does not reach it leaves the entry point lying.
 All five must hold. If one does not, say which and fix it before offering
 `/plan`:
 
-1. **Every invariant is checkable.** You can name the assertion that would
-   catch a violation. Invariants that read as adjectives — "fast", "clean",
-   "robust" — are wishes, and `/plan` cannot turn a wish into a task.
+1. **Every invariant has an ID, an EARS pattern and a method, and at least one
+   is compositional.** The method is the part that bites: if you cannot say
+   whether Test, Inspection, Analysis or Demonstration settles it, you cannot
+   name the assertion that would catch a violation either. Invariants that read
+   as adjectives — "fast", "clean", "robust" — take no method, which is exactly
+   why they are wishes and `/plan` cannot turn one into a task.
 2. **At least two rejected alternatives, each with the reason it lost.**
 3. **One entry point or signature is named.** Without it `/plan` has to invent
    the decomposition, and it will group the waves wrong.

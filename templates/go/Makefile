@@ -5,7 +5,7 @@
 #   make check  — nix flake check. The source of truth: Stop hook, CI, pre-commit.
 
 .DEFAULT_GOAL := help
-.PHONY: help dev quick check arch fmt test build run deps update rebase clean race modernize mutate mutate-all vuln deadcode stress
+.PHONY: help dev quick check arch redgreen fmt test build run deps update rebase clean race modernize mutate mutate-all vuln deadcode stress
 
 APP      := APPNAME
 GO       ?= go
@@ -80,6 +80,24 @@ fmt: ## Rewrite Go and Nix files in place
 
 arch: ## Check docs/design/ARCHITECTURE.md still describes the real tree
 	@sh scripts/arch-check.sh && echo "architecture overview matches the tree"
+
+redgreen: ## Prove the test could have failed. make redgreen PKG=./internal/x ARGS='-run TestName'
+	@# Not in `make check` — it writes to the working tree, which a hermetic
+	@# check must never do. Dev-shell-and-task-executor only: a green
+	@# verification command is evidence it passed, not evidence the invariant
+	@# holds, so task-executor runs this first and reports both exit codes.
+	@#
+	@# REDGREEN_TEST_CMD is deliberately NOT passed through: it exists so the
+	@# script's own fixtures can substitute a stub, and `make redgreen
+	@# REDGREEN_TEST_CMD=false` would report a red that never happened. An
+	@# agent can still set it in the environment, which is why the script
+	@# echoes the command it ran into its output and from there into the
+	@# evidence line. This raises the cost of a false claim rather than making
+	@# one impossible.
+	@if [ "$(PKG)" = "./..." ]; then \
+		echo "make redgreen: PKG is the default ./... — name the package the task owns, or the red you get may belong to some other package" >&2; \
+	fi
+	@sh scripts/redgreen.sh --pkg '$(PKG)' --args '$(ARGS)'
 
 # ---------------------------------------------------------------------------
 # Quality targets. None of these are in `make check`: mutate takes minutes and

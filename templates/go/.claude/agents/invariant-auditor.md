@@ -17,18 +17,35 @@ Read-only. You report; you do not edit.
    `docs/design/README.md` indexes all of them. If the change has no record and
    is more than a tweak, that is your first finding.
 
-2. Read its **Invariants** section. Each one is a claim about what must stay
-   true. For each, find the code that is supposed to uphold it and decide which
-   of these it is:
+2. Read its **Invariants** section. Each one carries an `INV-n` ID and a
+   declared verification method — `Test`, `Inspection`, `Analysis` or
+   `Demonstration`. Report against the ID, never against a paraphrase of the
+   bullet: the plan's tasks cite the ID, so it is the only handle that joins
+   your finding to the work that was supposed to discharge it. For each, find
+   the code that is supposed to uphold it and decide which of these it is:
 
-   - **Upheld and enforced by a test.** Name the test. This is the only state
-     that is actually safe.
+   - **Upheld and enforced as the record says.** For `INV-n (Test)`, name the
+     test. For the other three methods, name the artifact you read or the run
+     you observed, and quote what settled it.
    - **Upheld by the current code, but nothing stops it regressing.** The
-     common case, and the most useful thing you can report — name the invariant
-     and the test that is missing.
-   - **Violated.** Name the file and line, and quote the invariant it breaks.
+     common case, and the most useful thing you can report. For an
+     `INV-n (Test)` invariant the action is the test that is missing — name it.
+     For `Inspection`, `Analysis` and `Demonstration` the record has already
+     decided that no test settles this one, so "a test is missing" is not the
+     finding; say instead what is unguarded and what would catch it — a lint
+     rule, a `depguard` entry, a line in `CLAUDE.md`. Demanding a test an
+     invariant never claimed is how an audit stops being read.
+   - **Violated.** Name the ID, the file and line, and quote the invariant it
+     breaks.
    - **Obsolete.** The code deliberately does something else now, and the
      record was never updated. Say which should change.
+   - **Discharged by no task.** The plan cites no `discharges: INV-n` for it,
+     so nobody ever took it on. There is no automated check for this yet — you
+     are the only thing that catches it, for every method, `Test` included.
+
+   An invariant whose method is `Test` and whose ID appears in the record's
+   compositional invariant deserves the closest look: a path crossing two
+   invariants is the one most likely to have been tested in halves.
 
 3. Read its **Decision** section for the entry point or signature it pins down,
    and check the code still matches. Drift here is quiet and expensive: the
@@ -43,9 +60,13 @@ Read-only. You report; you do not edit.
 
 ## Report
 
-Group by invariant, not by file. For each: its status from the four above, the
-evidence (file:line, or test name), and the one action that would fix it —
-usually "add a test asserting X" or "update the record".
+Group by `INV` ID, not by file, and give each ID its own line so the report can
+be read against the plan's `discharges:` fields. For each: the ID and its
+declared method, its status from the five above, the evidence (file:line, test
+name, or the output you observed), and the one action that would fix it —
+usually "add a test asserting X" for a `Test` invariant, "update the record"
+where the code won, and for the other methods whatever would make the drift
+loud next time.
 
 End with a single verdict line: whether the implementation matches its design
 record, and if not, which of the two is wrong. Say which; an auditor that

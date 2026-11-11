@@ -126,6 +126,63 @@ forbids — "this package is a leaf", "only this layer may reach the database",
 - **Scope**: one decision per record. If a record needs two "Decision"
   sections it is two records, and splitting them now is cheaper than
   untangling a supersession later.
+- **Invariants have a grammar**, because a plan task has to be able to cite
+  one and a reviewer has to be able to see what would catch a violation.
+  Three rules and nothing more:
+
+  1. An **ID**: `INV-n`, assigned once and never renumbered. The plan cites the
+     ID, so renumbering re-points a citation at a different requirement
+     without changing a character of the plan.
+  2. One **[EARS](https://alistairmavin.com/ears/) pattern**, with `SHALL` or
+     `SHALL NOT`: `The <system> SHALL` (ubiquitous), `WHEN <trigger>`
+     (event-driven), `WHILE <state>` (state-driven), `WHERE <feature>`
+     (optional), `IF <trigger> THEN` (unwanted behaviour). One behaviour each —
+     exactly one modal per invariant. EARS is a grammar with no runtime —
+     nothing to install, and nothing that can drift out of sync because
+     nothing executes it.
+  3. One **verification method**, in parentheses at the end: **Test**,
+     **Inspection**, **Analysis** or **Demonstration**. This is the honest slot
+     for a check that is not a command, and it tells `/plan` whether the task's
+     proof is an exit code or a report.
+
+  **At least one invariant per record is compositional**: method `Test`, naming
+  two or more of the record's other IDs on a single path. Per-task criteria
+  only ever check features in isolation, and composed pass rates fall away from
+  feature-level ones as a system grows — one measured system passed 100% of its
+  feature-level tests and 35% of its composed ones. Nothing else in the format
+  asks for a path that crosses two invariants.
+
+  ```markdown
+  - **INV-1** WHEN the config file contains an unknown key, Load SHALL return
+    an error naming that key. (Test)
+  - **INV-2** Load SHALL NOT read process state — no `os.Getenv`, no
+    `os.Exit`, no package-level variables. (Inspection)
+  - **INV-3** WHEN the same key is set at all four layers, Load SHALL return
+    the flag value, with INV-1 validation already applied and no INV-2 process
+    read. (Test, composes INV-1 and INV-2)
+  ```
+
+  Nothing automated checks the shape of this yet, and that is deliberate
+  rather than an oversight: a checker script was tried first, at nearly a
+  thousand lines across the script and its fixtures, and the format needs to
+  prove it is usable by hand before it earns one. `invariant-auditor` is the
+  check for now — it reads the ID and method the same way a script eventually
+  would, and reports drift as a finding rather than a build failure.
+- **A ticked plan task carries evidence, not just a tick.** `/build` appends an
+  `### Evidence` block to each wave as it closes it: one line per task naming
+  every ID the task discharges, the command, and the `exit <n>` the command
+  actually returned. A tick with nothing behind it is a completion claim, and
+  completion claims are the thing least worth trusting here — an audit of 516
+  of them found no passing test run behind roughly a third. Plans therefore
+  stop being checklists once they are built and become append-only history.
+- **A `Test`-method invariant's task proves its test could have failed**
+  before trusting the verification command: `make redgreen PKG=./internal/x
+  ARGS='-run TestName'` reverse-applies the task's code and requires the test
+  to go red against the pre-change tree, because a green command is evidence
+  the command passed, not evidence the invariant holds. Not in `make check` —
+  it writes to the working tree — but run by `task-executor` before every
+  `Test`-method task's own command, with both exit codes going in the
+  evidence line.
 - **Rejected alternatives is the section that earns its keep.** A record
   without it does not prevent anything; it just restates the code in prose.
 - **One to two pages, and that is a ceiling.** The bar for inclusion is whether

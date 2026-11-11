@@ -29,7 +29,7 @@ make build          # ./bin/APPNAME, fast and unstamped
 cmd/APPNAME/        thin main: flags, wiring, exit codes
 internal/           all logic; compiler-enforced private
 docs/design/        ARCHITECTURE.md + numbered decision records, indexed
-docs/plans/         waves of tasks, each carrying its verification command
+docs/plans/         waves of tasks, each citing the INV it discharges and how
 .claude/skills/     /architecture, /design, /plan, /build, /harden
 .claude/agents/     one agent per quality signal
 .template.json      which template revision this was stamped from
@@ -68,10 +68,15 @@ and runs `golangci-lint`, the race detector and format checks hermetically. It
 is the same command used by CI and by the agent `Stop` hook, so there is one
 definition of green.
 
+`make redgreen` is not in it, and cannot be: it writes to the working tree,
+which a sandbox building from a copied tree must never do. It runs in the dev
+shell, called by `task-executor` before a `Test`-method task's own command.
+
 ```sh
 make dev      # fast loop, no Nix
 make race     # go test -race -shuffle=on
 make check    # the gate
+make redgreen # would this test have failed before the change? PKG= and ARGS=
 make fmt      # rewrite Go and Nix files in place
 make deps     # after any dependency change
 make help     # all targets

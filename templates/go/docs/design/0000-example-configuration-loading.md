@@ -55,15 +55,25 @@ func Load(args []string, env func(string) string) (Config, error)
 
 ## Invariants
 
-- `Load` is pure with respect to the process: no `os.Getenv`, no `os.Exit`, no
-  global state. Tests drive it with a fake `env` and an explicit `args` slice.
-- Unknown keys in the config file are an error, not a warning. A typo in a
-  deployment config must fail loudly at startup rather than silently fall back
-  to a default.
-- `Config` is validated once, inside `Load`. Downstream code never re-checks a
-  field for zero values.
-- Secrets are read from the environment only, never from the config file. The
-  file is in version control; the environment is not.
+Each one carries an ID a plan task can cite, one EARS pattern, and the method
+that settles it — the grammar `docs/design/README.md`'s Conventions section
+describes. INV-5 is the compositional one: the only invariant here that asks
+for a path crossing two of the others.
+
+- **INV-1** `Load` SHALL NOT read process state — no `os.Getenv`, no
+  `os.Exit`, no package-level variables. Tests drive it with a fake `env` and
+  an explicit `args` slice. (Inspection)
+- **INV-2** WHEN the config file contains an unknown key, `Load` SHALL return
+  an error naming that key. A typo in a deployment config fails loudly at
+  startup rather than silently falling back to a default. (Test)
+- **INV-3** `Load` SHALL validate `Config` before returning it, so that no
+  downstream code re-checks a field for a zero value. (Test)
+- **INV-4** A secret SHALL be read from the environment only, never from the
+  config file. The file is in version control; the environment is not.
+  (Inspection)
+- **INV-5** WHEN the same key is set at all four layers, `Load` SHALL return
+  the flag value, with INV-2's unknown-key rejection and INV-3's validation
+  already applied. (Test, composes INV-2 and INV-3)
 
 ## Rejected alternatives
 

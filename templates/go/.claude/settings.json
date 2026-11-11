@@ -6,6 +6,7 @@
       "Bash(make quick *)",
       "Bash(make check *)",
       "Bash(make arch *)",
+      "Bash(make redgreen *)",
       "Bash(make test *)",
       "Bash(make race *)",
       "Bash(make stress *)",

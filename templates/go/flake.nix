@@ -249,6 +249,18 @@
             fi
             touch "$out"
           '';
+
+          # `make redgreen` is deliberately NOT a check here: it reverse-applies
+          # the non-test half of `git diff HEAD`, runs the named test against
+          # the pre-change tree, and puts it back — which mutates the working
+          # tree, the one thing a hermetic check must never do. It is also
+          # per-task rather than per-wave: it needs the PKG and ARGS of the
+          # criterion being discharged, which is why `task-executor` calls it
+          # and no hook does. Its own fixtures live in the nix-templates repo
+          # at test/redgreen/, not here — they test this script for whoever
+          # maintains the template, and nix flake init -t copies this whole
+          # directory into every stamped project, so a fixture suite for a
+          # script that project will never touch does not belong riding along.
         };
 
         devShells.default = pkgs.mkShell {

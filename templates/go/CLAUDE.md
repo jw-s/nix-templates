@@ -10,13 +10,13 @@ Each command stops where the next begins.
 | --- | --- | --- |
 | `/architecture <idea>` | writes `docs/design/ARCHITECTURE.md` — purpose, context, quality goals, cross-cutting concepts | **rarely**: at project start, or when a decision changes the system's shape |
 | `/design <what>` | writes `docs/design/NNNN-*.md` — the decision, and the rejected alternatives | before any non-trivial change |
-| `/plan NNNN` | writes `docs/plans/NNNN-*.md` — waves of tasks, each carrying its verification command | once the design is agreed |
+| `/plan NNNN` | writes `docs/plans/NNNN-*.md` — waves of tasks, each citing the invariant it `discharges:` and how that is verified | once the design is agreed |
 | `/build NNNN` | executes the plan wave by wave, parallel within a wave | once the plan is agreed |
 | `/harden` | mutation testing, concurrency proof, API review, invariant audit | once `make check` is green |
 
 The split is the point. A design implemented in the same breath never got
-reviewed; a task without a verification command is still design work; and a
-green gate says the code works, not that the tests are any good.
+reviewed; a task that cannot name the invariant it discharges is still design
+work; and a green gate says the code works, not that the tests are any good.
 
 `/architecture` is the odd one out: run it once, then leave it alone. Per-record
 amendments arrive through the plan's last wave, not by re-running it — an
@@ -36,6 +36,7 @@ that is the signal to write the record, not to skip it.
 | `make quick PKG=./x` | same, but tests one package and builds the tree | wired to the `PostToolUse` hook |
 | `make check` | `nix flake check` — build, lint, fmt, race, modernize, arch, hermetically | before claiming done |
 | `make arch` | does `ARCHITECTURE.md` still describe the real tree? | after adding or removing a package |
+| `make redgreen PKG=./internal/x ARGS='-run TestName'` | would this test have failed before the change? | before the task's own command, for every `Test` criterion |
 | `make test PKG=./internal/x ARGS='-run TestName'` | one package or one test | while iterating |
 | `make race` | `go test -race -shuffle=on` | after touching anything concurrent |
 | `make deps` | `go mod tidy && go mod vendor`, then stages them | after **any** dependency change |
@@ -227,10 +228,32 @@ produce these; the formats and the division between them are documented in
    what stops the next session relitigating a settled decision. Numbered,
    indexed in `docs/design/README.md`, never deleted once accepted — a decision
    that turned out wrong gets superseded, not erased.
+
+   Each invariant carries three things: an **ID** (`INV-n`, assigned once and
+   never renumbered, because a plan task cites it), one **EARS pattern** with
+   `SHALL` or `SHALL NOT` (`WHEN <trigger>`, `WHILE <state>`, `WHERE
+   <feature>`, `IF <trigger> THEN`, or the plain `The <system> SHALL`), and one
+   **verification method** in parentheses — `Test`, `Inspection`, `Analysis` or
+   `Demonstration`. At least one per record is compositional: method `Test`,
+   naming two or more of the record's other IDs on a single path, because
+   per-feature criteria only ever check features in isolation.
 2. **`docs/plans/NNNN-<slug>.md`** — tasks grouped into **waves**, each task
-   carrying the command that proves it is done and the files it `owns:`. A task
-   without a verification command is still design work; push it back a stage
-   rather than guessing.
+   carrying the files it `owns:`, a `discharges: INV-n (Method)` field, and the
+   verification line that settles it. A command says *how* someone checked and
+   never *what* the check had to establish, which is why the two travel
+   together: a task that cannot name the invariant it discharges is still
+   design work, and so is one whose verification is "review by eye". Push it
+   back a stage rather than guessing.
+
+   A `Test`-method task proves its test could have failed before trusting it
+   green: `make redgreen PKG=./internal/x ARGS='-run TestName'` reverse-applies
+   the task's code and requires a red against the pre-change tree — a green
+   command is evidence the command passed, not evidence the invariant holds.
+
+   A ticked box carries evidence, not just a tick: `/build` appends an
+   `### Evidence` line per task to the wave it just closed — the IDs
+   discharged, the command(s), and the exit code(s) actually returned. A plan
+   is a checklist before it is built and append-only history afterwards.
 3. **Commit at every green state.** Cheap rollback is what makes delegation
    safe.
 

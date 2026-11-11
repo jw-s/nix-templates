@@ -169,6 +169,24 @@ pinned Go rather than taken as-is, because nixpkgs builds it against the
 default Go and a version-skewed `modernize` analyses nothing while still
 exiting 0.
 
+## Testing this repo's own scripts
+
+`nix flake init -t` copies `templates/<name>/` verbatim into every stamped
+project, so a fixture suite for one of the template's own shell scripts does
+not belong under `templates/`: it would ship to every project forever, testing
+a tool that project will never modify. Those fixtures live at the repo root
+instead, one directory per script:
+
+```sh
+sh test/redgreen/run-fixtures.sh   # templates/go/scripts/redgreen.sh
+```
+
+No Nix needed — just `sh`, `git` and `mktemp` — and nothing here is wired into
+a flake check, on purpose: a `checks` output needs a builder, which means an
+`nixpkgs` input, and that gets fetched every time someone runs `nix flake init
+-t` against this repo regardless of whether `checks` is ever touched. Run it
+by hand after changing the script it covers.
+
 ## Adding a template
 
 Drop it in `templates/<name>/` and add an entry to `templates` in `flake.nix`
