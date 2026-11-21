@@ -1,0 +1,63 @@
+{
+  "$schema": "https://json.schemastore.org/claude-code-settings.json",
+  "permissions": {
+    "allow": [
+      "Bash(make check *)",
+      "Bash(make test *)",
+      "Bash(make arch *)",
+      "Bash(make lint *)",
+      "Bash(sh test/redgreen/run-fixtures.sh *)",
+      "Bash(sh test/check/run-fixtures.sh *)",
+      "Bash(sh scripts/arch-check.sh *)",
+      "Bash(git status *)",
+      "Bash(git diff *)",
+      "Bash(git log *)",
+      "Bash(git show *)",
+      "Bash(git rev-parse *)",
+      "Bash(git ls-files *)",
+      "Bash(git worktree list *)",
+      "Bash(git add *)",
+      "Bash(git commit *)"
+    ]
+  },
+  "hooks": {
+    "PostToolUse": [
+      {
+        "matcher": "Edit|Write|MultiEdit",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "for t in jq make; do command -v $t >/dev/null 2>&1 || { echo \"nix-templates: $t not found on PATH\" 1>&2; exit 2; }; done; f=$(jq -r '.tool_input.file_path // .tool_response.filePath // \"\"'); case \"${f#$PWD/}\" in test/redgreen/*|test/check/*|templates/go/scripts/redgreen.sh|scripts/arch-check.sh|Makefile|docs/design/ARCHITECTURE.md) make check 1>&2 || exit 2 ;; esac",
+            "statusMessage": "make check",
+            "timeout": 120
+          }
+        ]
+      }
+    ],
+    "SubagentStop": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "command -v make >/dev/null 2>&1 || exit 0; payload=$(cat); [ \"$(printf '%s' \"$payload\" | jq -r '.stop_hook_active // false')\" = true ] && exit 0; git diff --quiet HEAD -- test/redgreen test/check templates/go/scripts/redgreen.sh scripts/arch-check.sh Makefile docs/design/ARCHITECTURE.md 2>/dev/null && [ -z \"$(git ls-files --others --exclude-standard -- test/redgreen test/check templates/go/scripts/redgreen.sh scripts/arch-check.sh Makefile docs/design/ARCHITECTURE.md 2>/dev/null)\" ] && exit 0; make check 1>&2 || exit 2",
+            "statusMessage": "make check (subagent)",
+            "timeout": 300
+          }
+        ]
+      }
+    ],
+    "Stop": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "payload=$(cat); [ \"$(printf '%s' \"$payload\" | jq -r '.stop_hook_active // false')\" = true ] && { echo '{\"systemMessage\":\"make check still red after one self-correction attempt -- stopping instead of retrying further.\"}'; exit 0; }; command -v make >/dev/null 2>&1 || { echo \"nix-templates: make not found on PATH\" 1>&2; exit 2; }; if git rev-parse --git-dir >/dev/null 2>&1 && git diff --quiet HEAD -- test/redgreen test/check templates/go/scripts/redgreen.sh scripts/arch-check.sh Makefile docs/design/ARCHITECTURE.md 2>/dev/null && [ -z \"$(git ls-files --others --exclude-standard -- test/redgreen test/check templates/go/scripts/redgreen.sh scripts/arch-check.sh Makefile docs/design/ARCHITECTURE.md 2>/dev/null)\" ]; then exit 0; fi; make check 1>&2 && exit 0; mode=$(printf '%s' \"$payload\" | jq -r '.permission_mode // \"default\"'); case \"$CLAUDE_CODE_ENTRYPOINT:$mode\" in local-agent:*|remote_trigger:*|*:auto|*:bypassPermissions) exit 2 ;; *) echo '{\"systemMessage\":\"make check failed -- leaving it red rather than looping automatically. Run make check yourself or ask Claude to fix it.\"}'; exit 0 ;; esac",
+            "statusMessage": "make check",
+            "asyncRewake": true,
+            "timeout": 300
+          }
+        ]
+      }
+    ]
+  }
+}

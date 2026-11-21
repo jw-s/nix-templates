@@ -169,6 +169,16 @@ pinned Go rather than taken as-is, because nixpkgs builds it against the
 default Go and a version-skewed `modernize` analyses nothing while still
 exiting 0.
 
+## Developing this repo
+
+The registry and its scripts have the same kind of scaffolding `templates/go`
+ships downstream, adapted to what this repo actually is — shell and Nix, no
+compiler. `CLAUDE.md` is the entry point: the golden path
+(`/architecture` → `/design` → `/plan` → `/build` → `/harden`), `make check`,
+and the rules that are not obvious from the tree. `docs/design/0001-dogfood-the-harness.md`
+is the record of why it exists and what it deliberately does not copy
+verbatim from `templates/go/`.
+
 ## Testing this repo's own scripts
 
 `nix flake init -t` copies `templates/<name>/` verbatim into every stamped
