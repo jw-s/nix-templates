@@ -28,7 +28,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "for t in jq make; do command -v $t >/dev/null 2>&1 || { echo \"nix-templates: $t not found on PATH\" 1>&2; exit 2; }; done; f=$(jq -r '.tool_input.file_path // .tool_response.filePath // \"\"'); case \"${f#$PWD/}\" in test/redgreen/*|test/check/*|templates/go/scripts/redgreen.sh|scripts/arch-check.sh|Makefile|docs/design/ARCHITECTURE.md) make check 1>&2 || exit 2 ;; esac",
+            "command": "for t in jq make; do command -v $t >/dev/null 2>&1 || { echo \"nix-templates: $t not found on PATH\" 1>&2; exit 2; }; done; payload=$(cat); mode=$(printf '%s' \"$payload\" | jq -r '.permission_mode // \"default\"'); case \"$CLAUDE_CODE_ENTRYPOINT:$mode\" in local-agent:*|remote_trigger:*|*:auto|*:bypassPermissions) f=$(printf '%s' \"$payload\" | jq -r '.tool_input.file_path // .tool_response.filePath // \"\"'); case \"${f#$PWD/}\" in test/redgreen/*|test/check/*|templates/go/scripts/redgreen.sh|scripts/arch-check.sh|Makefile|docs/design/ARCHITECTURE.md) make check 1>&2 || exit 2 ;; esac ;; esac",
             "statusMessage": "make check",
             "timeout": 120
           }
