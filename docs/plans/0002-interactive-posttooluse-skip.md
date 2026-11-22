@@ -49,11 +49,11 @@ links exactly one design record.
 
 ## Wave 2 — close out
 
-- [ ] **Run the full gate once over everything this plan touched.**
+- [x] **Run the full gate once over everything this plan touched.**
       owns: none
       discharges: INV-1, INV-2, INV-3 (Test, re-confirmed)
       → `make check`
 
 ### Evidence
 
-_(filled in by /build)_
+- INV-1, INV-2, INV-3 (Test, re-confirmed) · `make check` · exit 0 (11 `test/redgreen` fixtures pass, 10 `test/check` fixtures pass including the three new `PostToolUse` cases, `scripts/arch-check.sh` clean)
