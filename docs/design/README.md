@@ -139,6 +139,10 @@ non-`Test` invariants are.
   actually returned.
 - **Rejected alternatives is the section that earns its keep.** A record
   without it does not prevent anything; it just restates the tree in prose.
+- **Prior art is optional**, present only when `/design`'s research step
+  actually ran (see [0003](0003-interactive-design-skill.md)) — `invariant-auditor`
+  and any future tooling that enumerates expected headings must not treat it
+  as required on every record.
 - **One to two pages, and that is a ceiling.** The bar for inclusion is whether
   the decision affects structure, dependencies, or externally-visible
   behaviour. More detail is not safer — stacking structural mandates into one
