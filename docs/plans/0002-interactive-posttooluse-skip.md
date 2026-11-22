@@ -12,7 +12,7 @@ links exactly one design record.
 
 ## Wave 1 — the hook fix and its proof
 
-- [ ] [P] **Add the interactive/autonomous guard to `PostToolUse`'s command,
+- [x] [P] **Add the interactive/autonomous guard to `PostToolUse`'s command,
       and prove it with fixtures.** Mirror `Stop`'s existing guard shape:
       read `permission_mode` from the hook's stdin JSON and
       `$CLAUDE_CODE_ENTRYPOINT` from the environment; when
@@ -28,7 +28,7 @@ links exactly one design record.
       discharges: INV-1, INV-2, INV-3 (Test)
       → `sh test/check/run-fixtures.sh`
 
-- [ ] [P] **Note the new PostToolUse/SubagentStop asymmetry in `CLAUDE.md`'s
+- [x] [P] **Note the new PostToolUse/SubagentStop asymmetry in `CLAUDE.md`'s
       Hooks section.** One line: `PostToolUse` now skips for interactive
       sessions (default/plan/acceptEdits, non-background entrypoint);
       `SubagentStop` stays mode-blind on purpose because it already fires
@@ -42,7 +42,10 @@ links exactly one design record.
 
 ### Evidence
 
-_(filled in by /build)_
+- INV-1, INV-2 (Test) · reverted `.claude/settings.json` via `git stash push -- .claude/settings.json` (fixture additions kept), ran `sh test/check/run-fixtures.sh` · failed as expected: `FAIL PostToolUse interactive (default mode): skips, no make check: expected exit 0, got 2`, 1 of 10 fixtures failed, exit 1 · reapplied (`git stash pop`), ran again · `ok PostToolUse interactive (default mode): skips, no make check`, `ok PostToolUse autonomous (bypassPermissions mode): runs, exit 2`, `ok PostToolUse autonomous (local-agent entrypoint): runs, exit 2`, 10 fixtures pass, exit 0
+- INV-3 (Test, composes INV-1 and INV-2) · same `sh test/check/run-fixtures.sh` run above · the interactive case (skip) and both autonomous cases (run, exit 2 via the stubbed `make`) execute back-to-back against the same kind of red guarded-path edit within one script invocation, accumulating into the same `ran`/`failed` counters — neither masks the other
+- `jq empty .claude/settings.json` · exit 0, `VALID`
+- none (Inspection) · `grep -A3 'PostToolUse' CLAUDE.md | grep -qi 'permission_mode\|interactive'` · exit 0; `CLAUDE.md`'s Hooks section read back by eye, confirmed it describes the `PostToolUse` change accurately and does not claim `SubagentStop` changed
 
 ## Wave 2 — close out
 
