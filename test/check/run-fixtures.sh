@@ -155,6 +155,89 @@ mksandbox "$d" 0 0 none
 expect "no ARCHITECTURE.md: arch half no-ops, test result decides" "$d" 0 \
   "marker: redgreen-stub ran" "marker: check-stub ran"
 
+# --- PostToolUse hook: interactive vs autonomous (docs/design/0002) ---
+#
+# Nothing above exercises a hook command with crafted stdin JSON -- this
+# reads the live command straight out of .claude/settings.json and runs it
+# for real, against a sandboxed guarded-path edit (the sandbox's own
+# Makefile) with a fake `make` on PATH that leaves a marker and exits 2. That
+# proves whether `make check` was INVOKED (and whether its exit code
+# propagated), without paying for a real multi-second `make check` run.
+settings="$here/../../.claude/settings.json"
+posttooluse_cmd=$(jq -r '.hooks.PostToolUse[0].hooks[0].command' "$settings")
+
+# run_hook <dir> <mode> <entrypoint>
+# Sets $hook_out and $hook_exit.
+run_hook() {
+  hd=$1
+  hmode=$2
+  hentry=$3
+
+  mkdir -p "$hd/bin"
+  cat >"$hd/bin/make" <<'EOF'
+#!/bin/sh
+echo "marker: make invoked"
+exit 2
+EOF
+  chmod +x "$hd/bin/make"
+  : >"$hd/Makefile"
+
+  hpayload=$(printf '{"tool_input":{"file_path":"%s/Makefile"},"permission_mode":"%s"}' "$hd" "$hmode")
+  hook_out=$(cd "$hd" && printf '%s' "$hpayload" | CLAUDE_CODE_ENTRYPOINT="$hentry" PATH="$hd/bin:$PATH" sh -c "$posttooluse_cmd" 2>&1)
+  hook_exit=$?
+}
+
+# expect_hook <label> <want-exit> <want-marker: yes|no>
+expect_hook() {
+  elabel=$1
+  ewant=$2
+  ewantmarker=$3
+
+  ran=$((ran + 1))
+
+  if [ "$hook_exit" -ne "$ewant" ]; then
+    printf 'FAIL %s: expected exit %s, got %s\n%s\n' "$elabel" "$ewant" "$hook_exit" "$hook_out" >&2
+    failed=$((failed + 1))
+    return
+  fi
+
+  case $hook_out in
+  *"marker: make invoked"*) saw_marker=yes ;;
+  *) saw_marker=no ;;
+  esac
+
+  if [ "$saw_marker" != "$ewantmarker" ]; then
+    printf 'FAIL %s: expected marker=%s, got marker=%s\n%s\n' "$elabel" "$ewantmarker" "$saw_marker" "$hook_out" >&2
+    failed=$((failed + 1))
+    return
+  fi
+
+  printf 'ok   %s\n' "$elabel"
+}
+
+# Both of the next two cases run the same hook command against the same kind
+# of red guarded-path edit (the fake `make` exiting 2) within this one script
+# execution, accumulating into the same ran/failed counters below -- the
+# first skips (INV-1), the second actually invokes `make` and propagates its
+# exit 2 (INV-2). Running them back to back, in one run, is what discharges
+# INV-3: proof that the mode branch really does both jobs rather than one
+# masking the other.
+
+d="$tmp/posttooluse-interactive"
+mkdir -p "$d"
+run_hook "$d" "default" ""
+expect_hook "PostToolUse interactive (default mode): skips, no make check" 0 no
+
+d="$tmp/posttooluse-autonomous-mode"
+mkdir -p "$d"
+run_hook "$d" "bypassPermissions" ""
+expect_hook "PostToolUse autonomous (bypassPermissions mode): runs, exit 2" 2 yes
+
+d="$tmp/posttooluse-autonomous-entrypoint"
+mkdir -p "$d"
+run_hook "$d" "default" "local-agent"
+expect_hook "PostToolUse autonomous (local-agent entrypoint): runs, exit 2" 2 yes
+
 if [ "$failed" -ne 0 ]; then
   printf '\n%s of %s fixtures failed\n' "$failed" "$ran" >&2
   exit 1
