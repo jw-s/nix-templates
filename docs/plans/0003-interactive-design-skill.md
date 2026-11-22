@@ -75,9 +75,9 @@ running the rebuilt `/design` once for real.
 - documentation cross-link (no invariant) · added a Conventions-section line to `docs/design/README.md` stating Prior art is optional, present only when `/design`'s research step ran · mechanical floor `grep -qi 'prior art' docs/design/README.md` · exit 0
 - Wave gate · both branches fast-forward/clean-merged with no conflicts (confirming the plan's independence claim) · `make check` · exit 0
 
-## Wave 2 — close out, demonstrated live
+## Wave 2 — close out, demonstrated live — done
 
-- [ ] **Run the rebuilt `/design` for real against a genuine pending
+- [x] **Run the rebuilt `/design` for real against a genuine pending
       decision — giving `make lint`'s `shellcheck` a hermetic home without
       a `nixpkgs` input, the second item in `ARCHITECTURE.md`'s Risks and
       known debt section — and confirm the result carries evidence of the
@@ -99,7 +99,7 @@ running the rebuilt `/design` once for real.
       when it did not, confirm its absence matches a stated skip rather than
       a silently dropped step.
 
-- [ ] **Run `make check` once, to confirm this plan's two file edits broke
+- [x] **Run `make check` once, to confirm this plan's two file edits broke
       nothing mechanical.** Not a `discharges` target — no invariant in 0003
       is `Test`-method — just the standing rule that nothing gets left red.
       owns: none
@@ -107,6 +107,9 @@ running the rebuilt `/design` once for real.
       → `make check`
 
 ### Evidence
+
+- INV-6 (Demonstration, composes INV-1, INV-2, INV-4, INV-5) · ran `/design` live against "Giving make lint's shellcheck a hermetic home without a nixpkgs input" · asked one question at a time, each shaped by the last answer (non-Nix vs Nix → fetch vs vendor → join make check? → pinned vs system shellcheck → failure-mode split), no fixed round cap; stated the one-sentence research-or-skip judgment ("this is a problem other projects commonly face... so I'll run a short research pass"), ran `WebSearch`, and wrote the resulting `docs/design/0004-hermetic-shellcheck-without-nixpkgs.md` with a Prior art section naming the pinned-checksum-download pattern found and where this record follows vs. departs from it · mechanical floor `grep -q '^## Prior art' docs/design/0004-hermetic-shellcheck-without-nixpkgs.md` · exit 0
+- standing rule (no invariant) · confirmed no breakage from this plan's edits · `make check` · exit 0
 
 _(filled in by `/build` as each task lands)_
 
