@@ -32,9 +32,9 @@ running the rebuilt `/design` once for real.
   the same way 0001's and 0002's final "run the full gate" tasks ran directly
   rather than through a worktree.
 
-## Wave 1 — rebuild the skill and its documented template
+## Wave 1 — rebuild the skill and its documented template — done
 
-- [ ] [P] **Rewrite `.claude/skills/design/SKILL.md`'s step 2 into the
+- [x] [P] **Rewrite `.claude/skills/design/SKILL.md`'s step 2 into the
       three-part sequence 0003 specifies, and update its frontmatter.**
       Replace today's single "ask at most three questions" step with:
       - **Step 2, renamed "Hone in via real dialogue"** — one question at a
@@ -57,7 +57,7 @@ running the rebuilt `/design` once for real.
       hold. Mechanical floor:
       `grep -q 'one question at a time' .claude/skills/design/SKILL.md && grep -q 'no fixed upper bound' .claude/skills/design/SKILL.md && grep -q 'Judge, then maybe research' .claude/skills/design/SKILL.md && grep -q 'Prior art' .claude/skills/design/SKILL.md && grep -E '^allowed-tools:.*WebSearch' .claude/skills/design/SKILL.md >/dev/null && grep -E '^allowed-tools:.*WebFetch' .claude/skills/design/SKILL.md >/dev/null && ! grep -q 'at most three questions' .claude/skills/design/SKILL.md`
 
-- [ ] [P] **Note in `docs/design/README.md`'s Conventions section that a
+- [x] [P] **Note in `docs/design/README.md`'s Conventions section that a
       record's Prior art section is optional, present only when research
       ran.** One line, next to the existing description of the record
       template, so `invariant-auditor` and any future tooling that
@@ -71,7 +71,9 @@ running the rebuilt `/design` once for real.
 
 ### Evidence
 
-_(filled in by `/build` as each task lands)_
+- INV-1, INV-2, INV-3, INV-4, INV-5 (Inspection) · rewrote `.claude/skills/design/SKILL.md`'s step 2 into "Hone in via real dialogue" (one question at a time, no fixed upper bound), added step 2.5 "Judge, then maybe research" (always-stated one-sentence judgment, research only when the problem is one other projects commonly face), added the optional Prior-art bullet to step 3's heading list, and grew `allowed-tools` with `WebSearch`/`WebFetch` · mechanical floor `grep -q 'one question at a time' ... && ! grep -q 'at most three questions' ...` · exit 0
+- documentation cross-link (no invariant) · added a Conventions-section line to `docs/design/README.md` stating Prior art is optional, present only when `/design`'s research step ran · mechanical floor `grep -qi 'prior art' docs/design/README.md` · exit 0
+- Wave gate · both branches fast-forward/clean-merged with no conflicts (confirming the plan's independence claim) · `make check` · exit 0
 
 ## Wave 2 — close out, demonstrated live
 
