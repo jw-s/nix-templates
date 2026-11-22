@@ -2,7 +2,7 @@
 name: design
 description: Start a change to this repo's own tooling by writing its design record — the problem, the chosen approach, the rejected alternatives and why. Use at the start of any non-trivial change to the registry, the shell scripts, or the fixtures — before writing code.
 argument-hint: [what you want to build]
-allowed-tools: Bash(cat *) Bash(sed *) Bash(echo *)
+allowed-tools: Bash(cat *) Bash(sed *) Bash(echo *) WebSearch WebFetch
 license: MIT
 ---
 
@@ -28,17 +28,34 @@ If one already covers this, stop and say which. If a record is close but
 wrong *now*, write a new record that supersedes it — never an edit that erases
 the old reasoning.
 
-## 2. Ask only what you cannot work out
+## 2. Hone in via real dialogue
 
 Read `docs/design/ARCHITECTURE.md` first if it exists. If it does not exist
 and this decision is about the shape of the whole system rather than one
 script or one template, say so and offer `/architecture` instead.
 
-Then read `CLAUDE.md` and the scripts this touches. Then ask the user **at
-most three questions**, and only where the answer changes the *design* rather
-than the implementation.
+Then read `CLAUDE.md` and the scripts this touches. Then ask the user
+**one question at a time** — never a batch. Let the last answer shape the
+next question, and keep going only while a further answer would still
+change the *design* rather than the implementation — the same test this
+skill has always applied per question, now applied round over round.
+There is **no fixed upper bound** on the number of rounds: stop when a
+further question would no longer move the design, not before.
 
 If nothing is genuinely open, skip this and state what you assumed instead.
+
+## 2.5. Judge, then maybe research
+
+Before step 3 drafts the Decision section, state in one sentence whether
+this problem is one other projects commonly face — a format choice, a
+sync/merge strategy, a CLI UX pattern — or narrow and internal-only — a
+hook's own skip condition, a repo-specific grep quirk. Say this judgment to
+the user every time, including when it is "skipping research, because —".
+
+Only when the problem is the former does a research pass run: use
+`WebSearch`/`WebFetch` to see how other projects have solved it, and carry
+what you find into step 3's Prior art section. When the problem is narrow or
+internal-only, skip the research pass and move straight to step 3.
 
 ## 3. Write it
 
@@ -53,6 +70,10 @@ four. Write `docs/design/NNNN-<kebab-slug>.md` with the headings from
   compiler-checked contract here to point at instead — a shell script's
   "signature" is its usage line and its exit codes, and naming it is what a
   Go record's type signature would otherwise do.
+- **Prior art** — optional; present only when step 2.5's research pass ran.
+  What the search found, and whether the record followed or departed from
+  it. Omit the heading entirely when research was skipped — do not write it
+  in as "skipped".
 - **Invariants** — what must stay true. The grammar is the same one
   `docs/design/README.md`'s Conventions section describes, and it does not
   care what language the system is written in:
