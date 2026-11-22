@@ -171,9 +171,24 @@ ported rather than copied since the guard clause's path list differs:
   currently no fixture suite covering either of those two scripts, so the hook
   has nothing to run against them. An honest gap, not an oversight; closing it
   would need its own design record, since neither script can reuse
-  `redgreen.sh`'s reverse-apply trick.
+  `redgreen.sh`'s reverse-apply trick. As of
+  [0002](docs/design/0002-interactive-posttooluse-skip.md), it also checks
+  `permission_mode`/`$CLAUDE_CODE_ENTRYPOINT` before running `make check` at
+  all: an interactive session (`permission_mode` is `default`, `plan`, or
+  `acceptEdits`, with a non-background entrypoint) skips the check entirely
+  and exits 0, even on a guarded-path edit — the red tree is still caught,
+  just at `Stop` instead of after every edit. An autonomous/background
+  session (`auto`/`bypassPermissions` mode, or `local-agent`/`remote_trigger`
+  entrypoint) is unaffected: `make check` still runs on every qualifying
+  edit, exactly as before.
 - **`SubagentStop`** runs `make check` unless nothing under those same paths
-  differs from `HEAD`, tracked or untracked.
+  differs from `HEAD`, tracked or untracked. Unlike `PostToolUse` and `Stop`,
+  it stays mode-blind on purpose: it already fires once per subagent
+  completion rather than once per edit, so it was never the source of the
+  "edit, fail, edit, fail" loop [0002](docs/design/0002-interactive-posttooluse-skip.md)
+  fixes, and that record scoped it out rather than changing it. This is an
+  intentional asymmetry, not an oversight — read 0002 before "fixing" the
+  inconsistency.
 - **`Stop`** runs `make check` with `asyncRewake`, same guard, same
   self-correction limit as `templates/go`: `stop_hook_active` caps it at one
   retry, and the retry only fires when `permission_mode`/`$CLAUDE_CODE_ENTRYPOINT`
