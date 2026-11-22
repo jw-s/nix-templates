@@ -20,6 +20,7 @@ question.
 | # | Decision | Status | Plan | Relationships |
 | --- | --- | --- | --- | --- |
 | [0001](0001-dogfood-the-harness.md) | Adopt the AI development harness for this repo's own development | accepted | [plan](../plans/0001-dogfood-the-harness.md) | — |
+| [0002](0002-interactive-posttooluse-skip.md) | Skip `PostToolUse`'s `make check` for interactive sessions | accepted | [plan](../plans/0002-interactive-posttooluse-skip.md) | Relates to 0001 |
 
 ## Is there an overall design document?
 
