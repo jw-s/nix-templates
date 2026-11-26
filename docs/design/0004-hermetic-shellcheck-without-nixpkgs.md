@@ -53,6 +53,10 @@ INV-3) is not up for renegotiation just because the tool is now pinned.
 
 ## Prior art
 
+Pinning a tool version via a checksum-verified download is a problem other
+projects commonly face — not narrow or internal-only to this repo — so a
+research pass ran before writing this section.
+
 Downloading a pinned release tarball and verifying its SHA-256 before using
 it is the standard shape other projects use to get a reproducible
 `shellcheck` without a package manager — CI workflows across several

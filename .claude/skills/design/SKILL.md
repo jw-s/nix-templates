@@ -69,11 +69,16 @@ four. Write `docs/design/NNNN-<kebab-slug>.md` with the headings from
   `flake.nix` output attribute the decision concerns. There is no
   compiler-checked contract here to point at instead — a shell script's
   "signature" is its usage line and its exit codes, and naming it is what a
-  Go record's type signature would otherwise do.
+  Go record's type signature would otherwise do. When step 2.5's research
+  pass was skipped, open this section with that one-sentence judgment
+  ("skipping research, because —") — the record must carry the judgment
+  either way, and Decision is where it lands when there is no Prior art
+  section to carry it instead.
 - **Prior art** — optional; present only when step 2.5's research pass ran.
-  What the search found, and whether the record followed or departed from
-  it. Omit the heading entirely when research was skipped — do not write it
-  in as "skipped".
+  Opens with that pass's one-sentence judgment (why this is a problem other
+  projects commonly face), then what the search found, and whether the
+  record followed or departed from it. Omit the heading entirely when
+  research was skipped — do not write it in as "skipped".
 - **Invariants** — what must stay true. The grammar is the same one
   `docs/design/README.md`'s Conventions section describes, and it does not
   care what language the system is written in:
