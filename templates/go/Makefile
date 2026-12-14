@@ -2,7 +2,7 @@
 # someone's shell history, it drifts and agents cannot run it.
 #
 #   make dev    — seconds, no Nix. Wired to the PostToolUse hook.
-#   make check  — nix flake check. The source of truth: Stop hook, CI, pre-commit.
+#   make check  — nix flake check + openspec validate. The source of truth: Stop hook, CI, pre-commit.
 
 .DEFAULT_GOAL := help
 .PHONY: help dev quick check arch redgreen fmt test build run deps update rebase clean race modernize mutate mutate-all vuln deadcode stress
@@ -57,7 +57,7 @@ quick: ## Per-edit feedback for one package. Wired to the PostToolUse hook.
 race: ## Run tests under the race detector (needs cgo; gcc is in the dev shell)
 	$(GO) test -race -shuffle=on $(PKG) $(ARGS)
 
-check: ## Hermetic gate: build, lint, fmt, race and tests under Nix
+check: ## Gate: nix flake check (build, lint, fmt, race, tests) + openspec validate --all --strict
 	@# The gate builds from the git tree, so an untracked file is not stale in
 	@# the build — it is absent. Untracked vendor/ fails as "inconsistent
 	@# vendoring"; an untracked _test.go is worse, because the gate then passes
@@ -72,7 +72,17 @@ check: ## Hermetic gate: build, lint, fmt, race and tests under Nix
 			exit 1; \
 		fi; \
 	fi
-	nix flake check
+	@# Both halves always run, even if the first fails: a fix to one must not
+	@# hide a break in the other. Hence one shell with fail=0 ... exit $$fail,
+	@# not two recipe lines and not `check: a b` -- either of those stops at
+	@# the first failure. The untracked guard above stays a precondition for
+	@# both. openspec comes from the dev shell's PATH, like everything else.
+	@fail=0; \
+	echo "nix flake check"; \
+	nix flake check || fail=1; \
+	echo "openspec validate --all --strict"; \
+	openspec validate --all --strict || fail=1; \
+	exit $$fail
 
 fmt: ## Rewrite Go and Nix files in place
 	gofmt -w $(GO_FILES)
