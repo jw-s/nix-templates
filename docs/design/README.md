@@ -23,6 +23,7 @@ question.
 | [0002](0002-interactive-posttooluse-skip.md) | Skip `PostToolUse`'s `make check` for interactive sessions | accepted | [plan](../plans/0002-interactive-posttooluse-skip.md) | Relates to 0001 |
 | [0003](0003-interactive-design-skill.md) | Make `/design` interactive and research-backed | accepted | [plan](../plans/0003-interactive-design-skill.md) | Refines 0001 |
 | [0004](0004-hermetic-shellcheck-without-nixpkgs.md) | Give `make lint`'s `shellcheck` a hermetic, pinned home without a `nixpkgs` input | proposed | — | Relates to 0001 |
+| [0005](0005-openspec-with-owned-executor.md) | Adopt OpenSpec as `templates/go`'s spec format, keep our own test-first executor | accepted | [plan](../plans/0005-openspec-with-owned-executor.md) | Relates to 0001, 0003 |
 
 ## Is there an overall design document?
 
