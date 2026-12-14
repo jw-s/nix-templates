@@ -121,11 +121,14 @@ results on `PATH`.
   - task 2.1's `owns:` now names `.agents/skills/openspec-*`, since
     OpenSpec 2.0.0 writes skills there with no `/opsx:*` commands;
   - task 2.1 notes that `nixpkgs#openspec` is 2.0.0 (`pkgs/by-name/op/openspec`).
+    **Wrong for the template**, and superseded in Wave 2: that check read
+    this machine's registry nixpkgs. The template's pinned rev has 1.13.2.
+    See task 2.1.
 - Gate · `make check` · exit 0 (redgreen 11 fixtures, check 10 fixtures, arch)
 
 ## Wave 2: foundations
 
-- [ ] [P] **Pin the OpenSpec CLI in `templates/go/flake.nix` and create the
+- [x] [P] **Pin the OpenSpec CLI in `templates/go/flake.nix` and create the
       stock `openspec/` skeleton.**
       - The CLI comes from nixpkgs if it is packaged there. Otherwise use
         `buildNpmPackage`, with `npmDepsHash` resolved once, the same way
@@ -134,18 +137,28 @@ results on `PATH`.
       - Run stock `openspec init` with Claude tooling inside
         `templates/go/`, and commit its output unmodified.
       owns: `templates/go/flake.nix`, `templates/go/flake.lock`,
-      `templates/go/openspec/**`, `templates/go/.agents/skills/openspec-*/**`,
-      and the `templates/go/.claude/skills/openspec-*` links into it.
-      (Corrected during Wave 1: OpenSpec 2.0.0's `init --tools claude` writes
-      six skills to `.agents/skills/`, linked from `.claude/skills/`, and no
-      `/opsx:*` commands. The stock entry point is the `openspec-propose`
-      skill. `openspec` 2.0.0 is in nixpkgs, so no `buildNpmPackage` is
-      needed.)
+      `templates/go/openspec/**`, `templates/go/.claude/commands/opsx/**`,
+      and `templates/go/.claude/skills/openspec-*/**`.
+      (Corrected twice during `/build`.
+
+      - **Wave 1** saw OpenSpec 2.0.0 and rewrote this line for its layout:
+        `.agents/skills/` plus links, and no `/opsx:*` commands.
+      - **Task 2.1** then found that the nixpkgs rev pinned in
+        `templates/go/flake.lock` (`7fd4004d`) packages **1.13.2**. Wave 1's
+        "2.0.0 is in nixpkgs" had read this machine's registry nixpkgs, not
+        the template's pin. Current unstable has 2.3.0.
+      - **1.13.2's `init --tools claude`** writes `.claude/commands/opsx/*`
+        (6 commands) and 6 skills as real directories under
+        `.claude/skills/openspec-*`, with no `.agents/`. Its entry point is
+        `/opsx:propose`.
+      - **Per Decision 1** ("from nixpkgs if packaged"), the pin is
+        `pkgs.openspec` at the locked rev. There is no override and the pin
+        does not move. 2.x arrives through `make update`.)
       discharges: none (Decision 1, the pinning itself)
       → In a `mktemp -d` stamped copy of `templates/go`:
       `nix develop -c openspec validate --all --strict`
 
-- [ ] [P] **Make `templates/go/Makefile`'s `check` target also run
+- [x] [P] **Make `templates/go/Makefile`'s `check` target also run
       `openspec validate --all --strict`, without short-circuiting
       `nix flake check`.**
       - Use the `fail=0; a || fail=1; b || fail=1; exit $fail` idiom, the
@@ -162,7 +175,7 @@ results on `PATH`.
       change and confirm the INV-1 case fails, then restore. Report both
       exits.
 
-- [ ] [P] **Add `templates/go/scripts/tick.sh`, the only path that ticks a
+- [x] [P] **Add `templates/go/scripts/tick.sh`, the only path that ticks a
       `## N.` group, and its `test/tick/` fixtures.**
       - POSIX `sh`. Use the `here=$(CDPATH= cd -- …)` idiom.
       - Inputs: the change id, the group N, the red kind (`assertion` or
@@ -183,7 +196,49 @@ results on `PATH`.
       unconditionally and confirm the refusal cases fail, then restore.
       Report both exits.
 
-- [ ] [P] **Remove the decision-record and plan machinery from
+      **Interface as built.** The plan left it open; it was fixed at
+      dispatch. Wave 3 is written against exactly this.
+
+      ```
+      sh scripts/tick.sh <change-id> <N> <assertion|build> <mutate-exit|-> <verdict-file>
+      ```
+
+      - **Where it runs.** It finds the project via
+        `git rev-parse --show-toplevel` from the current directory and
+        works on `openspec/changes/<change-id>/tasks.md`.
+      - **Exit codes.** 0 means group N's `- [ ]` boxes are ticked and
+        committed as `tick: <change-id> group <N>`, touching only
+        `tasks.md`. 1 means a refusal: `tasks.md` is byte-identical, HEAD
+        has not moved, and one `tick:` line is on stderr.
+      - **Verdict file** (the Wave 1 reviewers' format), one line per field:
+        - `coverage: <scenario> => <TestFunc in path | none>`, one per
+          scenario;
+        - `weakened_or_deleted: <none | text>`;
+        - `out_of_scope: <none | paths>`.
+      - **Refusals:**
+        - any `coverage` value is `none`;
+        - `weakened_or_deleted` is anything but `none`;
+        - **fail-closed cases:** a missing verdict file, zero `coverage:`
+          lines, no `weakened_or_deleted:` line, or a `coverage:` line
+          without `=>`;
+        - `build` with a mutate exit that is non-zero or not an integer;
+        - a bad red kind or change id;
+        - `tasks.md` missing, untracked, or differing from HEAD;
+        - no `## N.` heading (so `## 1.` never matches `## 10.`);
+        - nothing left to tick;
+        - `make check` non-zero. It runs last, after the cheap checks.
+      - **Matching.** Values are trimmed, may carry one pair of backticks,
+        and are compared case-insensitively.
+      - **`out_of_scope`** never refuses.
+      - **Commit failure.** If `git commit` fails, `tasks.md` is restored
+        and unstaged, and the exit is 1.
+      - **Deviation from this task's bullets: no `here=$(CDPATH= cd …)`.**
+        `tick.sh` never needs its own directory. Resolving the project from
+        the script's location would make a fixture that calls the real
+        `templates/go/scripts/tick.sh` tick this repo instead of its
+        sandbox. The fixture suite does use the idiom.
+
+- [x] [P] **Remove the decision-record and plan machinery from
       `templates/go`.**
       - Delete `templates/go/docs/plans/`,
         `templates/go/docs/design/0000-example-configuration-loading.md`,
@@ -201,7 +256,60 @@ results on `PATH`.
 
 ### Evidence
 
-_(filled in by `/build` as each task lands)_
+- **2.1** none (Decision 1). First dispatch: **blocked**. The pinned nixpkgs
+  (`7fd4004d`) has `openspec` 1.13.2, not the 2.0.0 Wave 1 assumed, and
+  1.13.2's layout fell outside the corrected `owns:`. The plan was
+  re-corrected to 1.13.2 and the task re-dispatched.
+  - Second dispatch: `pkgs.openspec` added to `devShells.default` only.
+  - `openspec init` output committed unmodified: `openspec/`, 6 `/opsx:*`
+    commands, and 6 `openspec-*` skills. It was generated with the
+    `7fd4004d#openspec` binary, `--version` 1.13.2, telemetry off.
+  - `flake.lock` is unchanged (`git diff --quiet 5b27ccf HEAD --
+    templates/go/flake.lock` · exit 0). The pinned rev's `nixfmt --check`
+    passes on `flake.nix` · exit 0.
+  - In a stamped `mktemp` copy: `nix develop -c openspec --version` → `1.13.2`
+    · exit 0; `nix develop -c openspec validate --all --strict` → "No items
+    found to validate." · exit 0. This is vacuous on an empty skeleton.
+- **2.2** INV-1 (Test) · `sh test/template-check/run-fixtures.sh`.
+  - **Red:** with the original `check` recipe the suite exits 1, 4 of 5
+    fail. The INV-1 case exits 0 where it should be non-zero, because
+    openspec never ran.
+  - **Extra red:** a two-recipe-line short-circuit variant fails 2 of 5.
+    The mirror case `nix red, openspec green` catches what the INV-1 case
+    alone would miss.
+  - **Green:** restored · exit 0, 5 fixtures pass. Re-run on merged
+    mainline · exit 0.
+- **2.3** INV-4, INV-6 (tick half), INV-10 (Test) · `sh test/tick/run-fixtures.sh`.
+  - **Red:** with `tick.sh` short-circuited straight to the tick step · exit
+    1, 20 of 23 fail. Every refusal case (check red, build + surviving
+    mutant, coverage `none`, weakened, deleted, fail-closed verdicts)
+    exited 0. The 3 that still passed test only the commit step the red
+    variant kept.
+  - **Green:** restored · exit 0, "23 fixtures pass, 17 of them cases
+    tick.sh must refuse". Also passes under `dash`. `shellcheck -s sh
+    tick.sh` is clean. Re-run on merged mainline · exit 0.
+- **2.4** INV-2 (Inspection).
+  - Deleted `templates/go/docs/plans/0000-*`, `docs/design/0000-*`,
+    `docs/design/README.md`, and `.claude/skills/{design,plan}/SKILL.md`.
+  - `ARCHITECTURE.md` changes:
+    - line 18 now links `../../openspec/specs/`;
+    - line 72 says "the record that decided them" → "the requirement that
+      decided them";
+    - `## Decisions` became `## Requirements and changes`, which names
+      `openspec/specs/` as the authority, with no separate decision log.
+  - Floor: `! git ls-files templates/go | grep -E '^templates/go/(docs/plans/|docs/design/[0-9]{4}-|\.claude/skills/(design|plan)/)'`
+    · no output, exit 0. The pattern is anchored on full paths, so prose
+    cannot match.
+  - `(cd templates/go && sh scripts/arch-check.sh)` · exit 0. Rule 3 only
+    extracts `NNNN-*.md` names, so a directory link cannot trip it.
+  - Both re-run on merged mainline · same results.
+  - Leftover references elsewhere in `templates/go` and at the root were
+    assigned to tasks 4.1, 4.2, 4.3 and 5.2 (plan amended).
+- Gate on merged mainline (`f8c39ea`) · `make check` · exit 0 (redgreen 11,
+  check 10, arch).
+- **Open, for the user:** OpenSpec telemetry is on by default in a stamped
+  dev shell. `validate` prints "OpenSpec collects anonymous usage stats".
+  No task sets `OPENSPEC_TELEMETRY=0`.
 
 ## Wave 3: the executor
 
@@ -291,7 +399,13 @@ _(filled in by `/build` as each task lands)_
 - [ ] [P] **Point `/harden` and `invariant-auditor` in `templates/go` at
       `openspec/` requirements and scenarios instead of `INV-n` lines.**
       owns: `templates/go/.claude/skills/harden/SKILL.md`,
-      `templates/go/.claude/agents/invariant-auditor.md`
+      `templates/go/.claude/agents/invariant-auditor.md`,
+      `templates/go/.claude/skills/architecture/SKILL.md`,
+      `templates/go/.claude/agents/race-prover.md`.
+      (The last two were added during Wave 2, from task 2.4's leftover
+      sweep. `architecture/SKILL.md` links the deleted
+      `../design/README.md` and mentions `/design` at lines 17, 54, 75 and
+      77. `race-prover.md:57` says "its own design record".)
       discharges: none (a Consequence of the record)
       → Mechanical floor: `grep -q 'openspec/specs' templates/go/.claude/agents/invariant-auditor.md && ! grep -q 'INV-n' templates/go/.claude/agents/invariant-auditor.md`
 
@@ -302,15 +416,33 @@ _(filled in by `/build` as each task lands)_
       - Document `scripts/ralph.sh` and `scripts/tick.sh`.
       - Drop `/design` and `/plan`.
       - `AGENTS.md` is a symlink to this file, so do not touch it.
-      owns: `templates/go/CLAUDE.md`
+      - The Commands table's `make check` row must also name
+        `openspec validate --all --strict` (task 2.2).
+      - Stock init (task 2.1) ships `/opsx:apply` and the
+        `openspec-apply-change` skill unmodified. Decision 3 replaces them,
+        so say plainly that `/build` replaces `/opsx:apply` and that apply
+        is not used here.
+      - `templates/go/README.md` lines 31–33 and 41–44 list the numbered
+        records, `docs/plans/`, and the `/design`→`/plan`→`/build NNNN`
+        path. Rewrite them to match.
+      owns: `templates/go/CLAUDE.md`, `templates/go/README.md`
+      (README added during Wave 2, from task 2.4's leftover sweep)
       discharges: none (a Consequence of the record)
       → Mechanical floor: `grep -q 'ralph.sh' templates/go/CLAUDE.md && ! grep -qE '^\| `/(design|plan) ' templates/go/CLAUDE.md`
 
 - [ ] [P] **Update the root `flake.nix` `welcomeText` for the new golden
-      path.**
-      owns: `flake.nix`
+      path.** Do the same for the second welcome message, the heredoc that
+      `templates/go/scripts/bootstrap.sh` prints at lines ~200–209. It
+      still says `/design <feature>   then design -> plan -> build ->
+      harden`, and `make check` "(nix flake check)".
+      owns: `flake.nix`, `templates/go/scripts/bootstrap.sh` (that heredoc
+      only; bootstrap.sh was added during Wave 2, from task 2.4's leftover
+      sweep)
       discharges: none (a Consequence of the record)
-      → `nix flake show` parses it. Mechanical floor: `grep -q 'openspec' flake.nix`
+      → `nix flake show` parses it. Mechanical floor: `grep -q 'openspec' flake.nix`.
+      `bootstrap.sh` has no fixture suite (known debt), so for that file:
+      Inspection of the heredoc, plus `nix build ./templates/go#bootstrap`
+      or equivalent, so `writeShellApplication`'s `shellcheck` still passes.
 
 - [ ] [P] **Wire the three new fixture suites into the root gate.**
       - The root `Makefile`'s `test` target runs `test/template-check/`,
@@ -348,7 +480,14 @@ _(filled in by `/build` as each task lands)_
       - Describe `templates/go`'s harness as OpenSpec plus our own executor.
       - Leave "`bootstrap.sh` and `rebase.sh` have no fixture suite" as
         known debt.
-      owns: `docs/design/ARCHITECTURE.md`
+      - Fix the two root mentions of the removed template machinery:
+        - `docs/design/README.md:78` cites
+          `templates/go/docs/design/README.md`;
+        - `.claude/skills/plan/SKILL.md:15-17`'s scope note sends
+          `templates/go` decisions to "that template's own `/plan`".
+        Both were found during Wave 2.
+      owns: `docs/design/ARCHITECTURE.md`, `docs/design/README.md`,
+      `.claude/skills/plan/SKILL.md`
       discharges: none (the record's Overview amendment)
       → `make arch`
 
@@ -405,6 +544,11 @@ _(filled in by `/build` as each task lands)_
   - one spec delta, with 11 requirements and 19 scenarios;
   - `tasks.md`, with 3 groups and 13 tasks.
 - **Sample size.** n=1, so this is a smoke measurement, not a benchmark.
+- **Version caveat.** The run used OpenSpec 2.0.0 (this machine's PATH).
+  `templates/go` pins 1.13.2 (task 2.1). Both use the stock `spec-driven`
+  schema, but the propose prompts differ between versions, so this table is
+  evidence about stock OpenSpec in general, not byte-for-byte about what a
+  stamped project runs today.
 
 **The two designs differ.**
 
