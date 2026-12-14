@@ -278,6 +278,7 @@
             pkgs.git # `make mutate --changed-since` and worktree agents need it
             gomutants # make mutate
             pkgs.govulncheck # make vuln — needs network, so not a flake check
+            pkgs.openspec # spec-driven changes under openspec/ — dev shell only
           ];
 
           # $PWD is not known at eval time, so this has to be a shellHook.
