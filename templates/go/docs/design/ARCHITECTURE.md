@@ -15,7 +15,7 @@
 > hold those, they hold them accurately, and a second copy here would be wrong
 > within a month. Group and explain packages; do not enumerate them.
 
-Last reviewed: 2026-10-18 · Decisions: [index](README.md)
+Last reviewed: 2026-10-18 · Specs: [openspec/specs/](../../openspec/specs/)
 
 ## Purpose
 
@@ -69,7 +69,7 @@ every package** — name the groups, and let `go doc ./...` give the inventory.
   nothing, so anything may depend on it.
 
 Dependency rules that are *enforced*, not merely intended, belong in
-`.golangci.yml` as `depguard` rules citing the record that decided them. A rule
+`.golangci.yml` as `depguard` rules citing the requirement that decided them. A rule
 stated only here is a rule that is already decaying.
 
 ### Deliberately not described
@@ -103,8 +103,10 @@ dishonest rather than accurate.
 
 - _(none recorded yet)_
 
-## Decisions
+## Requirements and changes
 
-The chronological log lives in [README.md](README.md) and is the authority.
-Cite individual records above, next to the part of the system they explain,
-rather than restating them here — a second decision log drifts from the first.
+Current behaviour lives in [openspec/specs/](../../openspec/specs/) and is the
+authority; a change in progress lives in `openspec/changes/` until it is
+archived into those specs. There is no separate decision log. Cite individual
+requirements above, next to the part of the system they explain, rather than
+restating them here — a second copy drifts from the first.
