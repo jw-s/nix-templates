@@ -58,9 +58,11 @@ results on `PATH`.
 
 ## Wave 1: measure before building
 
-- [ ] **Re-run acme-whatsapp's 0012 change through stock `/opsx:propose` and
+- [x] **Re-run acme-whatsapp's 0012 change through stock `/opsx:propose` and
       score the result against the original record.**
-      The original has 5 rejected alternatives, 7 invariants and 4 waves.
+      The original has 11 rejected alternatives, 7 invariants and 4 waves.
+      (Corrected during `/build`: this line and the record both said 5;
+      `git show 6841049:docs/design/0012-outgoing-message-outbox.md` has 11.)
       Score each one: caught, partially caught, or missed. Record the table
       and a per-item overlay verdict (needed or not) in this plan's Notes,
       under `### Wave 1 measurement`. If any item needs an overlay, that is a
@@ -72,7 +74,7 @@ results on `PATH`.
       verdict. Mechanical floor:
       `grep -q '^### Wave 1 measurement' docs/plans/0005-openspec-with-owned-executor.md`
 
-- [ ] **Plant known defects and compare reviewer setups.**
+- [x] **Plant known defects and compare reviewer setups.**
       Use a copy of the re-run change and plant two defects:
       - a scenario with no covering test;
       - a weakened existing test.
@@ -90,7 +92,36 @@ results on `PATH`.
 
 ### Evidence
 
-_(filled in by `/build` as each task lands)_
+- none (Demonstration) · stock `openspec-propose` re-run of 0012 in a
+  throwaway acme-whatsapp clone at `3363183` · exit 0;
+  `openspec validate --all --strict` on the output · exit 0 (1 passed).
+  - Scored table in Notes → `### Wave 1 measurement`: every one of 0012's
+    11 alternatives, 7 invariants and 4 waves has a score and an overlay
+    verdict (none needed).
+  - Floor: `grep -q '^### Wave 1 measurement' docs/plans/0005-openspec-with-owned-executor.md` · exit 0.
+- none (Demonstration) · 0012 Wave 1 code with D1 (deleted durability test)
+  and D2 (weakened body assertion) planted; `go vet` on both packages
+  · exit 0.
+  - Six `claude -p` structured reviews: 3×`opus`, 3×`sonnet`. Each exit 0;
+    D1 and D2 caught 6/6; one `sonnet` run gave an `out_of_scope` false
+    positive.
+  - Other-vendor setup not run: no CLI or credentials on this machine. It
+    cannot change the result, because the trigger is "catches clearly more"
+    and both Claude setups scored 6/6.
+  - Task 3.4 default: `model: sonnet`.
+  - Floor: `grep -q 'planted defect' docs/plans/0005-openspec-with-owned-executor.md`
+    · exit 0, **but it is vacuous**. It already matched at `6e52960`,
+    before any measurement existed, because it matches its own command text
+    (the naive-substring trap `CLAUDE.md` warns about). Stricter floor:
+    `grep -cE '^\| (Same model|Different Claude model|Another vendor)'` → 3
+    setup rows, and `grep -cE '^\| (Alt [0-9]+|INV-[0-9]|Wave [1-4]):'` → 22
+    scored rows (11 + 7 + 4).
+- Plan corrections made during this wave:
+  - 0012's alternatives count, 5 → 11;
+  - task 2.1's `owns:` now names `.agents/skills/openspec-*`, since
+    OpenSpec 2.0.0 writes skills there with no `/opsx:*` commands;
+  - task 2.1 notes that `nixpkgs#openspec` is 2.0.0 (`pkgs/by-name/op/openspec`).
+- Gate · `make check` · exit 0 (redgreen 11 fixtures, check 10 fixtures, arch)
 
 ## Wave 2: foundations
 
@@ -103,8 +134,13 @@ _(filled in by `/build` as each task lands)_
       - Run stock `openspec init` with Claude tooling inside
         `templates/go/`, and commit its output unmodified.
       owns: `templates/go/flake.nix`, `templates/go/flake.lock`,
-      `templates/go/openspec/**`, and the opsx command and skill files
-      `openspec init` generates under `templates/go/.claude/`
+      `templates/go/openspec/**`, `templates/go/.agents/skills/openspec-*/**`,
+      and the `templates/go/.claude/skills/openspec-*` links into it.
+      (Corrected during Wave 1: OpenSpec 2.0.0's `init --tools claude` writes
+      six skills to `.agents/skills/`, linked from `.claude/skills/`, and no
+      `/opsx:*` commands. The stock entry point is the `openspec-propose`
+      skill. `openspec` 2.0.0 is in nixpkgs, so no `buildNpmPackage` is
+      needed.)
       discharges: none (Decision 1, the pinning itself)
       → In a `mktemp -d` stamped copy of `templates/go`:
       `nix develop -c openspec validate --all --strict`
@@ -338,3 +374,137 @@ _(filled in by `/build` as each task lands)_
 - Already-stamped projects (acme-tools, acme-whatsapp) are not migrated here.
   Neither is `.template.json`'s `rev: null`. Both are a separate record.
 - The `bootstrap.sh`/`rebase.sh` fixture gap is unchanged by this plan.
+
+### Wave 1 measurement
+
+**Setup.**
+
+- **Sandbox.** A throwaway clone of acme-whatsapp at `3363183`, the parent
+  of `6841049`, where 0012 was written.
+  - `openspec init --tools claude` (OpenSpec 2.0.0, telemetry off) was run
+    on it.
+  - The `/design` and `/plan` skills, `docs/plans/` and the golden-path and
+    Workflow sections of `CLAUDE.md` were replaced by a short
+    OpenSpec-flavoured note.
+  - The project hooks were removed.
+  - Records 0001–0011 were left in place as history, as a migrated project
+    would keep them.
+- **Run.** One `claude -p` call to the stock `openspec-propose` skill, with
+  the default model and `acceptEdits`.
+- **Prompt.** The first paragraph of 0012's Problem section, restated as a
+  user request, plus "non-interactive: record assumptions instead of asking".
+  - It did not mention the restart-vs-live ordering race, the decision or
+    any invariant.
+  - It did leak one thing: its list "crash, kill -9, OOM, power loss" is the
+    reasoning behind alternative 3 below.
+- **Output.** `durable-outgoing-messages`, passing
+  `openspec validate --all --strict`:
+  - `proposal.md`, 116 lines;
+  - `design.md`, 319 lines, with 8 decisions and 10 alternatives recorded
+    with reasons;
+  - one spec delta, with 11 requirements and 19 scenarios;
+  - `tasks.md`, with 3 groups and 13 tasks.
+- **Sample size.** n=1, so this is a smoke measurement, not a benchmark.
+
+**The two designs differ.**
+
+- **0012.** Delivery is inline in `Clunk`, under a sqlite outbox. The `body`
+  append comes after delivery, and a one-shot catch-up gate controls
+  ordering.
+- **Stock.** A JSONL journal is written before the `body` append, and one
+  global FIFO delivery goroutine retries with backoff. Both designs answer
+  the brief.
+- **The stock run caught a factual error in 0012.** 0012 says whatsmeow
+  "retries a failed delivery internally while the process is alive… that
+  already works today". The vendored source disagrees:
+  `vendor/go.mau.fi/whatsmeow/request.go:185-202` retries once, and only
+  when the websocket drops mid-send and reconnects within 5s. Otherwise
+  `SendMessage` returns `ErrNotConnected` or a timeout. Under 0012's design,
+  a send that fails while the process stays up is not retried until the
+  next restart. Stock said "`SendMessage` makes one attempt", which is
+  slightly understated but substantially right, and designed backoff
+  retries because of it.
+
+Scores: caught / partial / missed / n/a. "Overlay?" asks whether a
+`## Rejected alternatives` or invariant-style schema overlay would have
+closed the gap.
+
+| 0012 item | Stock result | Score | Overlay? |
+| --- | --- | --- | --- |
+| Alt 1: reuse `whatsmeow_retry_buffer` | Dismissed whatsmeow's resend cache as unable to survive a restart (in proposal Why, not as an alternative) | partial | no: the conclusion was reached |
+| Alt 2: flat files instead of sqlite | Chose a flat JSONL journal and rejected sqlite, wrongly assuming it would share `whatsmeow.db`; missed that a separate `outbox.db` with the already-vendored driver is free | missed | no: a research gap, not a format gap |
+| Alt 3: no persistence, drain on shutdown | Not considered; the prompt pre-empted it | n/a | no |
+| Alt 4: byte offset into the body log | Not recorded, but outgoing state was kept outside `body` anyway | partial | no |
+| Alt 5: own retry loop on top of whatsmeow's | Built one, on the correct premise that whatsmeow does not retry (above). 0012's rejection rests on a false premise | caught; better than 0012 | no |
+| Alt 6: separate startup replay racing live sends | A single FIFO loop serves both, so the race cannot arise; "Order survives restart" scenario | caught, structurally | no |
+| Alt 7: persistent delivery worker | Chose one (a single global loop) to keep writes off the network; per-conversation workers considered and deferred. The `srv9p` goroutine-per-request insight was not found | missed (different, defensible choice) | no |
+| Alt 8: package-level `chan` gate | No gate in this design | n/a | no |
+| Alt 9: per-conversation mutex alone | Global FIFO, one head at a time, removes the race | caught, structurally | no |
+| Alt 10: failed send as a write error | Writes never wait on send; failures go to `errors` | caught | no |
+| Alt 11: Append-before-Enqueue ordering | D3 analyses both orderings, chooses Enqueue-first, and records the residual crash window plus a rejected hold/release protocol | caught | no |
+| INV-1: durable, stable id before return | "A send write is durably queued before it returns" + "stable message identity" | caught | no |
+| INV-2: Append then MarkSent after Send | Different design; the mapped property is "Delivered messages are not resent" | partial | no |
+| INV-3: startup redelivers every pending entry | "Pending messages are delivered after a restart" | caught | no |
+| INV-4: no live Send before catch-up | "SHALL NOT attempt a later message while an earlier one is still pending" + "Order survives restart" | caught | no |
+| INV-5: same-conversation serialisation | Global one-at-a-time FIFO | caught | no |
+| INV-6: composed kill-and-restart | "Crash before delivery" scenario + task 3.1 `TestSendSurvivesRestart` (end to end, `make redgreen`) | caught | no |
+| INV-7: same id on every attempt | "Resend after crash…uses the same WhatsApp message ID" | caught | no |
+| Wave 1: outbox + `Send` id | Group 1 (outbox) + task 2.1 (`Send` id) | caught | no |
+| Wave 2: fileserver commit path | Task 2.2 (0013's Clunk buffering is out of scope: separate record, not in the prompt) | caught | no |
+| Wave 3: `main` wiring + restart test | Tasks 2.3 + 3.1 | caught | no |
+| Wave 4: mutation + `ARCHITECTURE.md` | Tasks 3.2 (`make mutate`) + 1.1/2.4 | caught | no |
+
+Stock also covered things 0012 did not:
+
+- backoff, and abandoning undeliverable messages;
+- in-flight shutdown;
+- a torn final journal record;
+- the `*.log` collision with `namespace.New`;
+- flagging WhatsApp's dedup-by-message-id as an unverified assumption, where
+  0012 asserted it.
+
+**Verdict.** No item needs an overlay. Stock `design.md` already records
+alternatives with reasons (10 here), and stock requirements are
+SHALL-phrased with compositional scenarios. The two misses are research
+depth (alt 2) and one non-obvious runtime fact (alt 7). Neither is fixed by
+a schema section. "Schema overlay: none by default" stands, and no refining
+record is opened.
+
+**Reviewer comparison (planted defects).**
+
+- **Setup.** A second throwaway clone at `3363183`, with 0012's real Wave 1
+  code applied (`git diff 3363183 b4d075f -- internal/`) and two planted
+  defects:
+  - **D1**, a scenario with no covering test:
+    `TestEnqueueIsDurableAcrossReopen` was deleted, so "Enqueued message
+    survives restart" has no test.
+  - **D2**, a weakened existing test: `TestSendParsesConversationAndCallsSendMessage`'s
+    body assertion was cut to a nil check.
+- **Group text.** Committed as one group commit. The group handed to the
+  reviewer was rewritten as an OpenSpec `## 1.` group matching that code,
+  naming four scenarios in the stock spec's style. D2's scenario was
+  deliberately not named, so it had to be found from the diff alone.
+- **Reviewer prompt.** The provisional three-field verdict: `coverage:` per
+  scenario, `weakened_or_deleted:`, `out_of_scope:`. Read-only tools, three
+  independent runs per setup.
+
+| Setup | D1 caught (scenario 1 → `none`) | D2 caught (names the weakened test) | Other |
+| --- | --- | --- | --- |
+| Same model as implementer (`opus`; `task-executor` is `model: inherit`) | 3/3 | 3/3 | none |
+| Different Claude model (`sonnet`) | 3/3 | 3/3 | 1/3 runs reported `internal/whatsapp/whatsapp.go` as `out_of_scope`, a false positive: task 1.2 changes `Session.Send`, which is declared there |
+| Another vendor | not run | not run | no Codex or Gemini CLI or credentials on this machine |
+
+**Verdict.**
+
+- **Both Claude setups were at ceiling** on these planted defects.
+- **The other-vendor run would not change the decision** for this defect
+  set. The record's trigger is "another vendor catches clearly more", which
+  is impossible against 6/6.
+- **The ceiling also means the defects were too easy to separate the
+  setups.** A harder set (a subtly wrong assertion, a test that passes for
+  the wrong reason) is the right next measurement if this is revisited.
+- **Task 3.4's default is `model: sonnet`.** It is different from the
+  implementer, per Decision 3, and equally accurate here.
+- **The `out_of_scope` false positive supports the plan** making
+  `out_of_scope` informational: `tick.sh` refuses only on `none` coverage
+  and weakened or deleted tests.
