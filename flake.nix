@@ -34,9 +34,24 @@
             `git add -A` first — Nix cannot see untracked files, so
             `nix run .#bootstrap` will not find the flake otherwise.
 
+            `make check` is the gate: `nix flake check` and
+            `openspec validate --all --strict`, both always run. OpenSpec
+            comes with the dev shell.
+
+            Then, in an agent session:
+
+            ```
+            /architecture          once, to say what this system is for
+            /opsx:propose <what>   per change: writes openspec/changes/<id>/
+            /build <id>            one tasks.md group at a time
+                                   (unattended: sh scripts/ralph.sh <id>)
+            /harden                once every group is ticked and green
+            /opsx:archive <id>     merges the spec deltas into openspec/specs/
+            ```
+
             Read `CLAUDE.md` before the first agent session: it documents
-            `make dev` / `make check` / `make deps` and the rules that keep
-            `vendor/` and `flake.lock` from drifting.
+            the golden path, `make dev` / `make check` / `make deps`, and
+            the rules that keep `vendor/` and `flake.lock` from drifting.
           '';
         };
 

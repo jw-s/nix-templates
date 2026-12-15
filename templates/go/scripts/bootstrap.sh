@@ -199,12 +199,15 @@ Done. Next:
 
   $git_step
   direnv allow        # or: nix develop — before opening VS Code
-  make check          # hermetic gate (nix flake check)
+  make check          # the gate: nix flake check + openspec validate --all --strict
 
 Then, in an agent session:
 
-  /architecture       once, to say what this system is for
-  /design <feature>   then design -> plan -> build -> harden, per feature
+  /architecture         once, to say what this system is for
+  /opsx:propose <what>  per change: writes openspec/changes/<id>/
+  /build <id>           one tasks.md group at a time (unattended: sh scripts/ralph.sh <id>)
+  /harden               once every group is ticked and make check is green
+  /opsx:archive <id>    merge the change's spec deltas into openspec/specs/
 
 CLAUDE.md has the conventions; 'make help' lists every check.
 EOF
