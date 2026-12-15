@@ -54,5 +54,5 @@ shared state whose guarding mutex is not documented in a comment next to it.
 - Add `time.Sleep` to make a test deterministic. It makes it slow and still
   flaky. Synchronise properly or do not write the test.
 - Change production code to fix a race you found — report it. A race is a bug
-  worth a human decision and possibly its own design record, not a quiet patch
+  worth a human decision and possibly its own OpenSpec change, not a quiet patch
   inside a test-hardening pass.
