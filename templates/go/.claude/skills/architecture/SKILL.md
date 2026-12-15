@@ -9,12 +9,15 @@ license: MIT
 Shape the system: **$ARGUMENTS**
 
 ```!
-ls docs/design/ 2>/dev/null; echo "--- packages ---"; go list ./... 2>/dev/null || ls -d internal/*/ cmd/*/ 2>/dev/null
+ls docs/design/ 2>/dev/null; echo "--- specs ---"; ls openspec/specs/ 2>/dev/null; echo "--- packages ---"; go list ./... 2>/dev/null || ls -d internal/*/ cmd/*/ 2>/dev/null
 ```
 
 This is **rare**. Once at the start, then amended when a decision changes the
 shape. It is not a per-feature step — an overview rewritten every sprint is one
-nobody trusts, and `/design` already handles per-feature amendments.
+nobody trusts. Per-feature decisions are OpenSpec changes, proposed with
+`/opsx:propose` into `openspec/changes/<change-id>/` and folded into
+`openspec/specs/` by `/opsx:archive`. This document is the one thing OpenSpec
+does not have: the whole-system view those specs sit inside.
 
 ## Which mode are you in
 
@@ -24,8 +27,9 @@ three qualities that will override convenience. Keep asking until you could
 write the Purpose paragraph without listing features; if you cannot, the scope
 is not settled and that is the finding.
 
-**It exists — amendment.** Read it, read the design records added since, and
-change only what the new decision actually changed. Resist rewriting prose that
+**It exists — amendment.** Read it, read the OpenSpec changes archived since
+(`openspec/changes/archive/`) and the `openspec/specs/` capabilities they
+touched, and change only what the new decision actually changed. Resist rewriting prose that
 is still true; a diff a reviewer can read is the point.
 
 ## Write it
@@ -50,9 +54,11 @@ Specifically:
   full set of standing rules and duplicating it buys nothing.
 - **Risks and known debt should rarely be empty.** An empty section there is
   usually dishonest rather than accurate.
-- Cite design records next to the part of the system they explain. Do not
-  build a second decision log — [README.md](../design/README.md) is the
-  authority and a copy drifts from it.
+- Cite the `openspec/specs/<capability>/` next to the part of the system it
+  specifies. Do not restate its requirements here, and do not build a second
+  decision log — `openspec/specs/` is the current truth, each archived change
+  under `openspec/changes/archive/` carries its own `proposal.md` and
+  `design.md`, and a copy here drifts from both.
 - Dependency rules that are genuinely enforced belong in `.golangci.yml` as
   `depguard` rules, not here. A rule stated only in prose is already decaying.
 
@@ -63,8 +69,9 @@ make arch
 ```
 
 This checks the document against the real tree: packages it names that do not
-exist, top-level `internal/` packages it never mentions, and dangling record
-links. It is also a `nix flake check` check, so drift is a failing build.
+exist, top-level `internal/` packages it never mentions, and links to
+documents under `docs/design/` that are not there. It is also a `nix flake
+check` check, so drift is a failing build.
 
 If a package is deliberately too minor to describe, add it under **Deliberately
 not described** rather than weakening the check — one line, so the omission is
@@ -72,6 +79,6 @@ a decision on the record.
 
 ## Then stop
 
-Say what you wrote or changed. If this was greenfield, offer `/design` for the
-first real decision — the overview says what the system is, not how any part of
-it works, and the first `/design` is where that starts.
+Say what you wrote or changed. If this was greenfield, offer `/opsx:propose`
+for the first real change — the overview says what the system is, not how any
+part of it works, and the first OpenSpec change is where that starts.
