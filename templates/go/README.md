@@ -28,9 +28,11 @@ make build          # ./bin/APPNAME, fast and unstamped
 ```
 cmd/APPNAME/        thin main: flags, wiring, exit codes
 internal/           all logic; compiler-enforced private
-docs/design/        ARCHITECTURE.md + numbered decision records, indexed
-docs/plans/         waves of tasks, each citing the INV it discharges and how
-.claude/skills/     /architecture, /design, /plan, /build, /harden
+docs/design/        ARCHITECTURE.md: the whole-system view OpenSpec lacks
+openspec/specs/     current truth: requirements and scenarios per capability
+openspec/changes/   changes in flight: proposal, design, spec deltas, tasks.md
+scripts/            tick.sh (the only thing that ticks tasks.md), ralph.sh
+.claude/skills/     /architecture, /build, /harden, plus stock /opsx:* skills
 .claude/agents/     one agent per quality signal
 .template.json      which template revision this was stamped from
 ```
@@ -39,24 +41,34 @@ docs/plans/         waves of tasks, each citing the INV it discharges and how
 
 ```
 /architecture <idea>   -> docs/design/ARCHITECTURE.md  what the system is for (rare)
-/design <what>         -> docs/design/NNNN-*.md        the decision, and what lost
-/plan NNNN             -> docs/plans/NNNN-*.md         waves of verifiable tasks
-/build NNNN                                            executes, parallel per wave
+/opsx:propose <what>   -> openspec/changes/<id>/       proposal, design, spec deltas, tasks
+/build <id>                                            one `## N.` group per fresh agent
 /harden                                                is it actually any good?
+/opsx:archive <id>     -> openspec/specs/              merge the deltas into the truth
 ```
 
 `ARCHITECTURE.md` is the single entry point — read it first, then follow its
 links. `make arch` fails the build when it stops describing the real tree, so
 it stays worth reading. Run `/architecture` once at the start; after that,
-amendments arrive as the last task of a plan.
+amendments arrive as the last group of the change that needed them.
 
-Each stops where the next begins, which is the point: a design implemented in
-the same breath never got reviewed, and a green gate tells you the code works,
-not that the tests are worth anything.
+Each stops where the next begins, which is the point: a change implemented in
+the same breath as it was proposed never got reviewed, and a green gate tells
+you the code works, not that the tests are worth anything.
 
-Plans group tasks into **waves**. Everything in a wave runs at once, each task
-in its own git worktree, which is only safe because every task declares the
-files it `owns:`. Across waves it is sequential.
+`/build` replaces stock `/opsx:apply`, which ships with OpenSpec but is not
+used here. Each `## N.` group of `tasks.md` gets a fresh implementer that
+commits a failing test against a stub first, then a fresh reviewer, and only
+`scripts/tick.sh` ticks the group — after `make check` passes and the review
+finds a test for every scenario. Groups run in order, in parallel only when
+their files provably do not overlap. `sh scripts/ralph.sh <id>` is the same
+loop, unattended, one `claude -p` call per group.
+
+The OpenSpec CLI (and Node with it) comes from the dev shell. OpenSpec
+upgrades — the `/opsx:*` commands and skills it generated — arrive only
+through `make rebase`; do not re-run `openspec init` or `openspec update`
+here. It sends anonymous usage stats by default; `OPENSPEC_TELEMETRY=0` turns
+that off.
 
 Small changes do not need any of this. Use it when the change is big enough
 that you would otherwise lose track.
@@ -64,13 +76,14 @@ that you would otherwise lose track.
 ## Checks
 
 `make check` runs `nix flake check`, which builds the binary, runs the tests,
-and runs `golangci-lint`, the race detector and format checks hermetically. It
-is the same command used by CI and by the agent `Stop` hook, so there is one
-definition of green.
+and runs `golangci-lint`, the race detector and format checks hermetically,
+then `openspec validate --all --strict`; both halves always run. It is the
+same command used by CI, by the agent `Stop` hook and by `scripts/tick.sh`, so
+there is one definition of green.
 
 `make redgreen` is not in it, and cannot be: it writes to the working tree,
 which a sandbox building from a copied tree must never do. It runs in the dev
-shell, called by `task-executor` before a `Test`-method task's own command.
+shell, called by `task-executor` against its stub-first `red:` commit.
 
 ```sh
 make dev      # fast loop, no Nix
