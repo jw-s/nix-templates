@@ -489,7 +489,7 @@ results on `PATH`.
 
 ## Wave 4: docs and wiring
 
-- [ ] [P] **Point `/harden` and `invariant-auditor` in `templates/go` at
+- [x] [P] **Point `/harden` and `invariant-auditor` in `templates/go` at
       `openspec/` requirements and scenarios instead of `INV-n` lines.**
       owns: `templates/go/.claude/skills/harden/SKILL.md`,
       `templates/go/.claude/agents/invariant-auditor.md`,
@@ -502,7 +502,7 @@ results on `PATH`.
       discharges: none (a Consequence of the record)
       → Mechanical floor: `grep -q 'openspec/specs' templates/go/.claude/agents/invariant-auditor.md && ! grep -q 'INV-n' templates/go/.claude/agents/invariant-auditor.md`
 
-- [ ] [P] **Rewrite `templates/go/CLAUDE.md`'s golden path to
+- [x] [P] **Rewrite `templates/go/CLAUDE.md`'s golden path to
       `propose → /build → archive`.**
       - Note that Node is in the dev shell, and that OpenSpec upgrades come
         only through `make rebase`.
@@ -530,7 +530,7 @@ results on `PATH`.
       discharges: none (a Consequence of the record)
       → Mechanical floor: `grep -q 'ralph.sh' templates/go/CLAUDE.md && ! grep -qE '^\| `/(design|plan) ' templates/go/CLAUDE.md`
 
-- [ ] [P] **Update the root `flake.nix` `welcomeText` for the new golden
+- [x] [P] **Update the root `flake.nix` `welcomeText` for the new golden
       path.** Do the same for the second welcome message, the heredoc that
       `templates/go/scripts/bootstrap.sh` prints at lines ~200–209. It
       still says `/design <feature>   then design -> plan -> build ->
@@ -544,10 +544,14 @@ results on `PATH`.
       Inspection of the heredoc, plus `nix build ./templates/go#bootstrap`
       or equivalent, so `writeShellApplication`'s `shellcheck` still passes.
 
-- [ ] [P] **Wire the three new fixture suites into the root gate.**
-      - The root `Makefile`'s `test` target runs `test/template-check/`,
-        `test/tick/` and `test/ralph/`, each `|| fail=1`, never
-        short-circuited.
+- [x] [P] **Wire the three new fixture suites into the root gate.**
+      - The root `Makefile`'s `check` **and** `test` targets both run
+        `test/template-check/`, `test/tick/` and `test/ralph/`, each
+        `|| fail=1`, never short-circuited.
+        (Corrected before dispatch: this line said only `test`. But `check`
+        lists the suites itself rather than depending on `test` — 0001's
+        INV-5 — so wiring only `test` would leave all three suites out of
+        the gate.)
       - `test/check/run-fixtures.sh`'s sandboxes stub the new suites too.
         Otherwise the copied Makefile cannot find them.
       - Add the new suite directories, plus `templates/go/scripts/tick.sh`,
@@ -562,7 +566,91 @@ results on `PATH`.
 
 ### Evidence
 
-_(filled in by `/build` as each task lands)_
+- **4.1** none (Consequence). `invariant-auditor` was rewritten to audit a
+  change's requirements and scenarios. It covers `openspec/changes/<id>/`,
+  `openspec/specs/` as current truth, and drift where code changes an
+  existing requirement without a MODIFIED or REMOVED delta.
+  - `/harden` resolves the change id and runs after `/build`, before
+    `/opsx:archive`. It explains why `spec-reviewer` is not one of its four
+    agents. `allowed-tools` gained `Bash(ls *)`, which is harmless.
+  - `architecture/SKILL.md`'s dangling `../design/README.md` link and its
+    `/design` mentions are repointed at `/opsx:propose` and
+    `openspec/specs/`. `race-prover.md:57` now reads "its own OpenSpec
+    change".
+  - Floor: `grep -q 'openspec/specs' …/invariant-auditor.md && ! grep -q
+    'INV-n' …` · exit 0. The `openspec/specs` match is an instruction
+    line (steps 1 and 3).
+  - Leftover sweep: the given pattern's 4 hits are all the path
+    `docs/design/`, where `/design\b` matches inside the path. That is the
+    naive-substring trap. Tightened to `(^|[^s])/design\b`, the sweep
+    returns nothing over the 4 files · exit 1. Re-run on merged mainline,
+    same result.
+- **4.2** none (Consequence). `templates/go/CLAUDE.md`:
+  - The golden path table is `/architecture` → `/opsx:propose` →
+    `/build <id>` → `/harden` → `/opsx:archive <id>`.
+  - A new `### OpenSpec` section covers four points:
+    - Node comes in with `pkgs.openspec`;
+    - telemetry stays on by default, with the opt-out documented;
+    - upgrades come via `make rebase` for the generated files, while the
+      binary follows `flake.lock`;
+    - "`/build` replaces `/opsx:apply`".
+  - The `make check` row names `openspec validate --all --strict`. There
+    is a `ralph.sh` row plus a paragraph on its exit codes, and a rule
+    that only `tick.sh` ticks a box.
+  - The Workflow section is rewritten in requirements, scenarios and
+    groups terms.
+  - Agents: six. A `spec-reviewer` row was added. `task-executor` now owns
+    "one `## N.` group, stub-first".
+  - `README.md`'s Layout and Working-on-it blocks were rewritten to match.
+  - Floor · exit 0. Leftover sweep: 4 hits, all the
+    `docs/design/ARCHITECTURE.md` path. Tightened to
+    `(^|[^a-z])/(design|plan)\b`, no hits. `readlink templates/go/AGENTS.md`
+    → `CLAUDE.md`.
+  - The agent's unverified claim that `openspec validate --all --strict`
+    rejects a requirement with no scenario was verified by the
+    orchestrator with the pinned 1.13.2 binary in a `mktemp` change:
+    - without a scenario, exit 1, `ADDED "Thing" must include at least
+      one scenario`;
+    - with a scenario, exit 0.
+- **4.3** none (Consequence). Root `welcomeText` gained a paragraph saying
+  `make check` = `nix flake check` + `openspec validate`, plus a 5-line
+  golden-path block. The `bootstrap.sh` heredoc lost the `/design …
+  design -> plan -> build -> harden` line and gained the same 5 lines.
+  - `nix flake show` · exit 0. Floor `grep -q 'openspec' flake.nix` · exit
+    0. It had 0 matches before, so it is a real floor, and all matches are
+    inside `welcomeText`.
+  - The heredoc is unquoted; the only `$` in it is the existing
+    `$git_step`.
+  - The `bootstrap` `writeShellApplication` derivation was built ·
+    exit 0. Its check phase ran ShellCheck 0.11.0 on the edited script,
+    and the built `bin/bootstrap` contains the new `opsx` lines.
+- **4.4** none (keeps 0001's INV-5).
+  - **Gap shown first:** with `test/tick/run-fixtures.sh` forced to
+    `exit 1`, the **old** `make check` exited 0 and never ran the suite.
+  - **After the change, same break:** `make check` exit 2 (make's
+    recipe-failure code). The `sh -x` trace shows redgreen, check,
+    template-check, tick (`fail=1`), ralph and arch-check all ran, in
+    order.
+  - `sh test/check/run-fixtures.sh` → 23 pass, up from 10. Against HEAD's
+    Makefile with the new cases it fails 7 of 16. Against HEAD's
+    `settings.json`, all 6 new "PostToolUse guard covers …" cases fail.
+  - SubagentStop and Stop were checked by hand in a git sandbox. Each new
+    path → exit 2 and `make` ran. `templates/go/CLAUDE.md` → exit 0 and no
+    `make`.
+  - `jq -e . .claude/settings.json` · exit 0. The `permissions` block is
+    unchanged (0 diff lines). The existing `Makefile` guard entry matched
+    only the root `Makefile` (whole-path case pattern and git pathspec), so
+    `templates/go/Makefile` was added explicitly.
+  - Root CLAUDE.md: Commands table rows for the three suites; `make check`
+    is now "all six, never short-circuited"; the Hooks guard list was
+    updated.
+- Gate on merged mainline (`2d5f878`) · `make check` · exit 0, ~6s:
+  - redgreen 11 pass;
+  - check 23 pass;
+  - template-check 5 pass;
+  - tick 23 pass;
+  - ralph 18 pass;
+  - arch clean.
 
 ## Wave 5: close out
 
@@ -613,6 +701,28 @@ _(filled in by `/build` as each task lands)_
 - Already-stamped projects (acme-tools, acme-whatsapp) are not migrated here.
   Neither is `.template.json`'s `rev: null`. Both are a separate record.
 - The `bootstrap.sh`/`rebase.sh` fixture gap is unchanged by this plan.
+- **Open item: OpenSpec telemetry.** OpenSpec 1.13.2 sends anonymous usage
+  stats by default. A stamped dev shell's `openspec validate` prints
+  "OpenSpec collects anonymous usage stats".
+  - Turning it off for every stamped project is one line in
+    `templates/go/flake.nix`'s dev shell: `OPENSPEC_TELEMETRY = "0";`.
+  - The question was put to the user before Wave 4 and went unanswered. So
+    this plan leaves the stock default, and task 4.2 documents that
+    telemetry is on and how to opt out.
+  - Changing the default is a one-line follow-up, not part of 0005.
+- **Follow-ups found during `/build`, outside 0005's scope:**
+  - **The template `Stop`/`SubagentStop` hooks never fire on an
+    `openspec/`-only change.** Their guards look for Go- or Nix-shaped
+    paths. So a turn that only edits a change's specs never runs
+    `make check`'s `openspec validate` half automatically. Task 4.2
+    documents this in `templates/go/CLAUDE.md` rather than changing the
+    hook.
+  - **Root `.claude/settings.json` `permissions.allow`** has no entries for
+    `sh test/{template-check,tick,ralph}/run-fixtures.sh`, so running them
+    directly may prompt. This is a permission change, left to the user.
+  - **`make lint`'s shellcheck file list** does not include `tick.sh`,
+    `ralph.sh` or the three new suites. Wave 2 and Wave 3 ran shellcheck on
+    `tick.sh`, `ralph.sh` and `test/ralph` by hand; both scripts are clean.
 
 ### Wave 1 measurement
 
