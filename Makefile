@@ -1,14 +1,19 @@
 .PHONY: check test arch lint
 
-# The gate. Both halves always run, even if the first fails -- a fix to one
-# must not hide a break in the other. See docs/design/0001-dogfood-the-harness.md
-# INV-5. No Nix, no network, no tool beyond sh/git/mktemp: this repo's own
+# The gate. Every part always runs, even if an earlier one fails -- a fix to
+# one must not hide a break in another. See docs/design/0001-dogfood-the-harness.md
+# INV-5. `check` lists the suites itself rather than depending on `test`: a
+# prerequisite chain stops at the first failure, which is exactly what INV-5
+# rules out -- so a suite added to `test` must be added here too. No Nix, no network, no tool beyond sh/git/mktemp: this repo's own
 # README explains why a `nix flake check` output is deliberately absent here,
 # and that reasoning applies just as much to a gate that runs on every edit.
 check:
 	@fail=0; \
 	sh test/redgreen/run-fixtures.sh || fail=1; \
 	sh test/check/run-fixtures.sh || fail=1; \
+	sh test/template-check/run-fixtures.sh || fail=1; \
+	sh test/tick/run-fixtures.sh || fail=1; \
+	sh test/ralph/run-fixtures.sh || fail=1; \
 	sh scripts/arch-check.sh || fail=1; \
 	exit $$fail
 
@@ -18,6 +23,9 @@ test:
 	@fail=0; \
 	sh test/redgreen/run-fixtures.sh || fail=1; \
 	sh test/check/run-fixtures.sh || fail=1; \
+	sh test/template-check/run-fixtures.sh || fail=1; \
+	sh test/tick/run-fixtures.sh || fail=1; \
+	sh test/ralph/run-fixtures.sh || fail=1; \
 	exit $$fail
 
 # Does docs/design/ARCHITECTURE.md still describe the real tree?

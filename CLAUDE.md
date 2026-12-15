@@ -29,12 +29,15 @@ record, not to skip it.
 
 | Command | What it does | When |
 | --- | --- | --- |
-| `make check` | `test/redgreen`, `test/check`, and `scripts/arch-check.sh` — all three, never short-circuited | before claiming done |
-| `make test` | just the two fixture suites, skipping the (fast) architecture check | while iterating |
+| `make check` | the five fixture suites (`test/redgreen`, `test/check`, `test/template-check`, `test/tick`, `test/ralph`) and `scripts/arch-check.sh` — all six, never short-circuited | before claiming done |
+| `make test` | just the five fixture suites, skipping the (fast) architecture check | while iterating |
 | `make arch` | does `ARCHITECTURE.md` still describe the real tree? | after adding, removing, or renaming a `templates/*` directory |
 | `make lint` | `shellcheck`, best-effort | occasionally; no-ops cleanly if `shellcheck` is not installed |
 | `sh test/redgreen/run-fixtures.sh` | fixtures for `templates/go/scripts/redgreen.sh` | while touching that one script |
-| `sh test/check/run-fixtures.sh` | fixtures for the root `Makefile` and `scripts/arch-check.sh` | while touching either |
+| `sh test/check/run-fixtures.sh` | fixtures for the root `Makefile`, `scripts/arch-check.sh`, and the `PostToolUse` hook's guard | while touching any of them |
+| `sh test/template-check/run-fixtures.sh` | fixtures for `templates/go/Makefile`'s `check` target (`openspec validate` alongside `nix flake check`, neither short-circuiting the other) | while touching that Makefile |
+| `sh test/tick/run-fixtures.sh` | fixtures for `templates/go/scripts/tick.sh` | while touching that one script |
+| `sh test/ralph/run-fixtures.sh` | fixtures for `templates/go/scripts/ralph.sh` | while touching that one script |
 
 There is no `make dev`/`make quick` split. Nothing here is expensive enough to
 need one — the whole gate is a handful of `mktemp`-backed sandboxes, seconds
@@ -165,8 +168,13 @@ ported rather than copied since the guard clause's path list differs:
 
 - **`PostToolUse`** on `Edit|Write|MultiEdit` runs `make check` only when the
   edited path is one the gate actually covers — `test/redgreen/`,
-  `test/check/`, `templates/go/scripts/redgreen.sh`, `scripts/arch-check.sh`,
-  `Makefile`, or `docs/design/ARCHITECTURE.md`. Editing `CLAUDE.md`, a design
+  `test/check/`, `test/template-check/`, `test/tick/`, `test/ralph/`,
+  `templates/go/scripts/redgreen.sh`, `templates/go/scripts/tick.sh`,
+  `templates/go/scripts/ralph.sh`, `templates/go/Makefile`,
+  `scripts/arch-check.sh`, `Makefile`, or `docs/design/ARCHITECTURE.md`. Each
+  entry matches one whole path, so the root `Makefile` entry does not also
+  cover `templates/go/Makefile` — that one is listed separately, and a new
+  guarded path has to go into all three hooks' lists. Editing `CLAUDE.md`, a design
   record's prose, or `bootstrap.sh`/`rebase.sh` does not trigger it — there is
   currently no fixture suite covering either of those two scripts, so the hook
   has nothing to run against them. An honest gap, not an oversight; closing it

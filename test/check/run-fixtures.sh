@@ -10,9 +10,12 @@
 # halves of the gate even when the first one fails, so a fix to one half
 # cannot silently mask a break in the other. Each fixture below builds a
 # throwaway sandbox with its own Makefile (copied from the real one),
-# stubbed-out test/redgreen and test/check scripts whose exit codes we
-# control, and a docs/design/ARCHITECTURE.md shaped to pass or fail the real
-# scripts/arch-check.sh on purpose.
+# stubbed-out fixture suites (test/redgreen, test/check, test/template-check,
+# test/tick, test/ralph) whose exit codes we control, and a
+# docs/design/ARCHITECTURE.md shaped to pass or fail the real
+# scripts/arch-check.sh on purpose. Every suite the real Makefile's `check`
+# names must be stubbed here, or the copied Makefile fails on a missing file
+# and every "exit 0" case below goes red for the wrong reason.
 #
 # Usage, from the repo root: sh test/check/run-fixtures.sh
 
@@ -35,7 +38,24 @@ trap 'rm -rf "$tmp"' EXIT HUP INT TERM
 failed=0
 ran=0
 
+# stub <dir> <suite> <exit>
+# Writes test/<suite>/run-fixtures.sh that prints "marker: <suite>-stub ran"
+# and exits <exit>.
+stub() {
+  mkdir -p "$1/test/$2"
+  cat >"$1/test/$2/run-fixtures.sh" <<EOF
+#!/bin/sh
+echo "marker: $2-stub ran"
+exit $3
+EOF
+  chmod +x "$1/test/$2/run-fixtures.sh"
+}
+
 # mksandbox <dir> <redgreen-stub-exit> <check-stub-exit> <good|missing|unmentioned|none>
+#           [<template-check-stub-exit> [<tick-stub-exit> [<ralph-stub-exit>]]]
+#
+# The last three default to 0, so a case about one of the first two suites
+# or about arch-check need not mention the newer suites at all.
 #
 # "missing": ARCHITECTURE.md names templates/rust, which the sandbox never
 # creates -- triggers arch-check's rule 1 (describes a path that is gone).
@@ -43,24 +63,16 @@ ran=0
 # rule 2. "none": no ARCHITECTURE.md at all, so arch-check no-ops.
 mksandbox() {
   d=$1
-  mkdir -p "$d/test/redgreen" "$d/test/check" "$d/scripts" "$d/docs/design" "$d/templates/go"
+  mkdir -p "$d/scripts" "$d/docs/design" "$d/templates/go"
   cp "$makefile" "$d/Makefile"
   cp "$archcheck" "$d/scripts/arch-check.sh"
   chmod +x "$d/scripts/arch-check.sh"
 
-  cat >"$d/test/redgreen/run-fixtures.sh" <<EOF
-#!/bin/sh
-echo "marker: redgreen-stub ran"
-exit $2
-EOF
-  chmod +x "$d/test/redgreen/run-fixtures.sh"
-
-  cat >"$d/test/check/run-fixtures.sh" <<EOF
-#!/bin/sh
-echo "marker: check-stub ran"
-exit $3
-EOF
-  chmod +x "$d/test/check/run-fixtures.sh"
+  stub "$d" redgreen "$2"
+  stub "$d" check "$3"
+  stub "$d" template-check "${5:-0}"
+  stub "$d" tick "${6:-0}"
+  stub "$d" ralph "${7:-0}"
 
   case "$4" in
   good)
@@ -120,7 +132,8 @@ expect() {
 
 d="$tmp/all-green"
 mksandbox "$d" 0 0 good
-expect "all green: exit 0" "$d" 0 "marker: redgreen-stub ran" "marker: check-stub ran"
+expect "all green: exit 0" "$d" 0 "marker: redgreen-stub ran" "marker: check-stub ran" \
+  "marker: template-check-stub ran" "marker: tick-stub ran" "marker: ralph-stub ran"
 
 d="$tmp/redgreen-fails"
 mksandbox "$d" 1 0 good
@@ -155,6 +168,33 @@ mksandbox "$d" 0 0 none
 expect "no ARCHITECTURE.md: arch half no-ops, test result decides" "$d" 0 \
   "marker: redgreen-stub ran" "marker: check-stub ran"
 
+# The three suites plan 0005 added (test/template-check, test/tick,
+# test/ralph). Each one, failing alone, must make `make check` non-zero --
+# and every other suite's marker must still be in the output, proving the
+# failure did not stop the parts on either side of it from running. Arch is
+# set to "missing" so its own complaint is the evidence that arch-check, the
+# last part of the gate, still ran after the broken suite; that makes the
+# exit non-zero on two counts, so the "fails alone" half is proven separately
+# by the all-good-arch variant of each case.
+#
+# new_suite_case <suite> <template-check-exit> <tick-exit> <ralph-exit>
+new_suite_case() {
+  d="$tmp/$1-fails-alone"
+  mksandbox "$d" 0 0 good "$2" "$3" "$4"
+  expect "$1 suite fails alone: gate non-zero, every other suite still ran" "$d" nonzero \
+    "marker: redgreen-stub ran" "marker: check-stub ran" \
+    "marker: template-check-stub ran" "marker: tick-stub ran" "marker: ralph-stub ran"
+
+  d="$tmp/$1-and-arch-fail"
+  mksandbox "$d" 0 0 missing "$2" "$3" "$4"
+  expect "$1 suite and arch both fail: both reported" "$d" nonzero \
+    "marker: $1-stub ran" "templates/rust', which does not exist"
+}
+
+new_suite_case template-check 1 0 0
+new_suite_case tick 0 1 0
+new_suite_case ralph 0 0 1
+
 # --- PostToolUse hook: interactive vs autonomous (docs/design/0002) ---
 #
 # Nothing above exercises a hook command with crafted stdin JSON -- this
@@ -166,12 +206,13 @@ expect "no ARCHITECTURE.md: arch half no-ops, test result decides" "$d" 0 \
 settings="$here/../../.claude/settings.json"
 posttooluse_cmd=$(jq -r '.hooks.PostToolUse[0].hooks[0].command' "$settings")
 
-# run_hook <dir> <mode> <entrypoint>
-# Sets $hook_out and $hook_exit.
+# run_hook <dir> <mode> <entrypoint> [<edited path, relative to dir>]
+# The edited path defaults to Makefile. Sets $hook_out and $hook_exit.
 run_hook() {
   hd=$1
   hmode=$2
   hentry=$3
+  hpath=${4:-Makefile}
 
   mkdir -p "$hd/bin"
   cat >"$hd/bin/make" <<'EOF'
@@ -180,9 +221,10 @@ echo "marker: make invoked"
 exit 2
 EOF
   chmod +x "$hd/bin/make"
-  : >"$hd/Makefile"
+  mkdir -p "$(dirname -- "$hd/$hpath")"
+  : >"$hd/$hpath"
 
-  hpayload=$(printf '{"tool_input":{"file_path":"%s/Makefile"},"permission_mode":"%s"}' "$hd" "$hmode")
+  hpayload=$(printf '{"tool_input":{"file_path":"%s/%s"},"permission_mode":"%s"}' "$hd" "$hpath" "$hmode")
   hook_out=$(cd "$hd" && printf '%s' "$hpayload" | CLAUDE_CODE_ENTRYPOINT="$hentry" PATH="$hd/bin:$PATH" sh -c "$posttooluse_cmd" 2>&1)
   hook_exit=$?
 }
@@ -237,6 +279,24 @@ d="$tmp/posttooluse-autonomous-entrypoint"
 mkdir -p "$d"
 run_hook "$d" "default" "local-agent"
 expect_hook "PostToolUse autonomous (local-agent entrypoint): runs, exit 2" 2 yes
+
+# The guard paths plan 0005 added. The case pattern matches the whole
+# path after stripping $PWD/, so the root `Makefile` entry does not also
+# cover templates/go/Makefile -- each one has to be listed, and each one is
+# checked here. An unguarded sibling (templates/go/CLAUDE.md) must still skip.
+for gp in test/template-check/run-fixtures.sh test/tick/run-fixtures.sh \
+  test/ralph/run-fixtures.sh templates/go/scripts/tick.sh \
+  templates/go/scripts/ralph.sh templates/go/Makefile; do
+  d="$tmp/posttooluse-guard-$(printf '%s' "$gp" | tr '/.' '__')"
+  mkdir -p "$d"
+  run_hook "$d" "bypassPermissions" "" "$gp"
+  expect_hook "PostToolUse guard covers $gp: runs, exit 2" 2 yes
+done
+
+d="$tmp/posttooluse-unguarded"
+mkdir -p "$d"
+run_hook "$d" "bypassPermissions" "" templates/go/CLAUDE.md
+expect_hook "PostToolUse guard skips unguarded templates/go/CLAUDE.md" 0 no
 
 if [ "$failed" -ne 0 ]; then
   printf '\n%s of %s fixtures failed\n' "$failed" "$ran" >&2
