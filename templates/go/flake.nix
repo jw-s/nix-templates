@@ -281,6 +281,10 @@
             pkgs.openspec # spec-driven changes under openspec/ — dev shell only
           ];
 
+          # OpenSpec sends anonymous usage stats unless told not to. Off for
+          # every stamped project; unset it in your own shell to opt back in.
+          OPENSPEC_TELEMETRY = "0";
+
           # $PWD is not known at eval time, so this has to be a shellHook.
           shellHook = ''
             export GOPATH="$PWD/.gopath"

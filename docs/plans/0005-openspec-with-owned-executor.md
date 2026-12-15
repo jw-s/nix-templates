@@ -744,15 +744,22 @@ results on `PATH`.
 - Already-stamped projects (acme-tools, acme-whatsapp) are not migrated here.
   Neither is `.template.json`'s `rev: null`. Both are a separate record.
 - The `bootstrap.sh`/`rebase.sh` fixture gap is unchanged by this plan.
-- **Open item: OpenSpec telemetry.** OpenSpec 1.13.2 sends anonymous usage
-  stats by default. A stamped dev shell's `openspec validate` prints
-  "OpenSpec collects anonymous usage stats".
-  - Turning it off for every stamped project is one line in
-    `templates/go/flake.nix`'s dev shell: `OPENSPEC_TELEMETRY = "0";`.
-  - The question was put to the user before Wave 4 and went unanswered. So
-    this plan leaves the stock default, and task 4.2 documents that
-    telemetry is on and how to opt out.
-  - Changing the default is a one-line follow-up, not part of 0005.
+- **Resolved: OpenSpec telemetry is off.** OpenSpec 1.13.2 sends anonymous
+  usage stats by default. A stamped dev shell's `openspec validate`
+  printed "OpenSpec collects anonymous usage stats".
+  - The question first went unanswered before Wave 4, so Wave 4 shipped
+    the stock default with an opt-out documented.
+  - After Wave 5's partial close, the user decided: **off**.
+  - `templates/go/flake.nix`'s `devShells.default` now sets
+    `OPENSPEC_TELEMETRY = "0";`.
+  - The telemetry lines in `templates/go/CLAUDE.md`, `templates/go/README.md`
+    and the root `ARCHITECTURE.md` Risks item were reworded to say it is off
+    inside the dev shell.
+  - **Verified in a stamped `mktemp` copy, with the variable unset in the
+    calling environment.** `nix develop -c` prints `OPENSPEC_TELEMETRY=0`.
+    `openspec validate --all --strict` exits 0 with no usage-stats note.
+    The pinned rev's `nixfmt --check flake.nix` exits 0.
+  - Task 4.2's evidence above describes the state before this decision.
 - **Follow-ups found during `/build`, outside 0005's scope:**
   - **The template `Stop`/`SubagentStop` hooks never fire on an
     `openspec/`-only change.** Their guards look for Go- or Nix-shaped

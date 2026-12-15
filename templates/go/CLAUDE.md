@@ -40,9 +40,10 @@ The spec format is stock [OpenSpec](https://github.com/Fission-AI/OpenSpec):
 `openspec/specs/` is the current truth, `openspec/changes/<id>/` is one change
 in flight. The CLI comes from the dev shell (`pkgs.openspec`, a Node program,
 so Node is in the dev shell with it) and nowhere else. OpenSpec sends
-anonymous usage stats by default and this template keeps that default; opt
-out with `OPENSPEC_TELEMETRY=0` (export it from `.envrc`) or
-`openspec config set telemetry.enabled false`.
+anonymous usage stats by default; this template turns them off — the dev
+shell sets `OPENSPEC_TELEMETRY=0` (`flake.nix`, `devShells.default`).
+Running `openspec` outside the dev shell bypasses that, which is one more
+reason not to.
 
 OpenSpec upgrades come only through `make rebase`. The `/opsx:*` commands,
 the `openspec-*` skills under `.claude/` and `openspec/config.yaml` were

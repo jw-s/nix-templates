@@ -67,8 +67,8 @@ loop, unattended, one `claude -p` call per group.
 The OpenSpec CLI (and Node with it) comes from the dev shell. OpenSpec
 upgrades — the `/opsx:*` commands and skills it generated — arrive only
 through `make rebase`; do not re-run `openspec init` or `openspec update`
-here. It sends anonymous usage stats by default; `OPENSPEC_TELEMETRY=0` turns
-that off.
+here. Its anonymous usage stats are off: the dev shell sets
+`OPENSPEC_TELEMETRY=0`.
 
 Small changes do not need any of this. Use it when the change is big enough
 that you would otherwise lose track.

@@ -132,8 +132,8 @@ architectural subset, not a duplicate of it.
   shell only. Its generated `/opsx:*` commands and skills are committed
   unmodified, so they move only when the template regenerates them and
   stamped projects take them through `make rebase`. Its telemetry is on by
-  default and the template leaves it that way; the opt-out is documented in
-  `templates/go/CLAUDE.md`.
+  default upstream. The template's dev shell sets `OPENSPEC_TELEMETRY=0`, so
+  it is off in every stamped project, but only inside the dev shell.
 
 ## Decisions
 
