@@ -3,7 +3,7 @@ name: build
 description: Implement an OpenSpec change one `## N.` group of its tasks.md at a time — a fresh task-executor per group, a fresh spec-reviewer after it, then scripts/tick.sh decides whether the group ticks. Use once a change's proposal, specs and tasks are agreed.
 argument-hint: <change-id> [--group <N>]
 disable-model-invocation: true
-allowed-tools: Bash(git status *) Bash(git rev-parse *) Bash(git diff *) Bash(git log *) Bash(git merge *) Bash(git merge-base *) Bash(awk *) Bash(grep *) Bash(mkdir -p *) Bash(make mutate *) Bash(sh scripts/tick.sh *) Bash(head *) Bash(echo *)
+allowed-tools: Bash(git status *) Bash(git rev-parse *) Bash(git diff *) Bash(git log *) Bash(git merge *) Bash(git merge-base *) Bash(grep *) Bash(mkdir -p *) Bash(make mutate *) Bash(sh scripts/tick.sh *) Bash(head *) Bash(echo *)
 license: MIT
 ---
 
@@ -52,6 +52,11 @@ Extract group N's text — its `## N.` heading down to, not including, the next
 ```
 awk -v h="## <N>." '/^## / { g = (index($0, h) == 1) } g' openspec/changes/<change-id>/tasks.md
 ```
+
+This `awk` is deliberately not in `allowed-tools`: `awk` can run any command
+through `system()`, so pre-approving `Bash(awk *)` would pre-approve
+everything. Either let it prompt, or Read `tasks.md` and take the same lines
+by hand. The rule is the same either way.
 
 Then collect the requirements the group names: every `### Requirement: <name>`
 block under `openspec/changes/<change-id>/specs/**/spec.md` whose `<name>`
