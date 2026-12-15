@@ -313,7 +313,7 @@ results on `PATH`.
 
 ## Wave 3: the executor
 
-- [ ] [P] **Add `templates/go/scripts/ralph.sh`, the unattended loop, and its
+- [x] [P] **Add `templates/go/scripts/ralph.sh`, the unattended loop, and its
       `test/ralph/` fixtures.**
       - POSIX `sh`.
       - It repeats `claude -p "/build <change> --group <N>"` for the first
@@ -338,7 +338,7 @@ results on `PATH`.
       branch and the cap, and confirm the cases fail, then restore. Report
       both exits.
 
-- [ ] [P] **Rewrite `templates/go/.claude/skills/build/SKILL.md` around the
+- [x] [P] **Rewrite `templates/go/.claude/skills/build/SKILL.md` around the
       `## N.` group unit.**
       - It reads `openspec/changes/<change>/tasks.md`.
       - `/build <change> --group <N>` runs exactly one unit:
@@ -356,7 +356,7 @@ results on `PATH`.
       group's tasks, and overlap forces sequential runs. Mechanical floor:
       `grep -q -- '--group' templates/go/.claude/skills/build/SKILL.md && grep -q 'tick.sh' templates/go/.claude/skills/build/SKILL.md && grep -q 'spec-reviewer' templates/go/.claude/skills/build/SKILL.md && ! grep -q 'docs/plans' templates/go/.claude/skills/build/SKILL.md`
 
-- [ ] [P] **Rewrite `templates/go/.claude/agents/task-executor.md` to
+- [x] [P] **Rewrite `templates/go/.claude/agents/task-executor.md` to
       implement one group, stub-first.**
       1. Its input is one `## N.` group and the requirements that group
          names.
@@ -373,7 +373,7 @@ results on `PATH`.
       commit's SHA. Mechanical floor:
       `grep -q 'red: ' templates/go/.claude/agents/task-executor.md && grep -q 'make mutate' templates/go/.claude/agents/task-executor.md && ! grep -q 'docs/plans' templates/go/.claude/agents/task-executor.md`
 
-- [ ] [P] **Add `templates/go/.claude/agents/spec-reviewer.md`, the
+- [x] [P] **Add `templates/go/.claude/agents/spec-reviewer.md`, the
       read-only structured reviewer.**
       - The default `model:` is set from Wave 1's measurement.
       - Tools: read-only.
@@ -390,9 +390,102 @@ results on `PATH`.
       `grep -q '^model:' templates/go/.claude/agents/spec-reviewer.md`, plus a
       grep for each verdict field name `tick.sh` uses
 
+**Conventions fixed at dispatch.** The plan left these open. All four Wave
+3 tasks were built against them.
+
+- **Verdict file.** It lives at
+  `"$(git rev-parse --git-dir)/opsx-build/<change-id>-<N>.verdict"`,
+  written verbatim by `/build` because the reviewer is read-only. It sits
+  inside the git dir because the template's `make check`, which `tick.sh`
+  runs, refuses while any untracked file exists.
+- **Commit subjects:**
+  - `red: <change-id> group <N>` for the compiling stub plus the failing
+    test;
+  - `<change-id> group <N>: <summary>` for the implementation;
+  - `tick: <change-id> group <N>`, added by `tick.sh`.
+- **Executor report keys:** `branch:`, `red_commit:`, `red_kind:`,
+  `redgreen:`, `mutate:`, `files:`.
+- **Mutation testing.** For `red_kind: build`, `/build` re-runs
+  `make mutate SINCE=<red_commit>^` itself rather than trusting the
+  reported exit.
+
 ### Evidence
 
-_(filled in by `/build` as each task lands)_
+- **Interruption.** The first dispatch of all four tasks was cut off by an
+  API spend limit. The transcripts could not be resumed. Unverified partial
+  drafts of 3.1, 3.3 and 3.4 were saved to `/tmp/0005-wave3-drafts/` and
+  handed to fresh agents as unreviewed starting points. 3.2 restarted from
+  nothing. The first 3.1 brief was also missing the shared conventions
+  block (a literal placeholder); a follow-up message supplied it, and the
+  draft's fixtures already used the verdict path.
+- **3.1** INV-6 (ralph half), INV-7, INV-8 (Test) ·
+  `sh test/ralph/run-fixtures.sh`.
+  - **Red:** the cap check, the stop on non-zero `claude`, and the stop on
+    "exit 0 but nothing ticked" were deleted · exit 1, 6 of 18 fail, with a
+    stub-side bound of 30 calls so nothing hangs:
+    - INV-6, both cases: exit 143, want 1;
+    - INV-7: group 2 called 30 times, want once;
+    - INV-8, both cases: exit 0, want 3, with groups past the cap ticked;
+    - the zero-tick case: 31 calls, want 1.
+  - **Green:** restored (`cmp` identical) · exit 0, 18 fixtures pass. Also
+    18/18 under `dash`. `shellcheck -s sh` is clean on `ralph.sh`. On the
+    suite it reports only SC1007, the repo's own `here=` idiom, which all
+    four sibling suites share.
+  - Re-run on merged mainline · exit 0.
+  - **Exit codes:** 0 all ticked, 1 failed unit, 2 refused before any call,
+    3 cap. The default cap is 20, overridable with `RALPH_MAX_ITERATIONS`.
+    `RALPH_CLAUDE_FLAGS` is passed through. ralph does not re-run
+    `make check`; `tick.sh` does.
+- **3.2** INV-3, INV-5 (Inspection) · `templates/go/.claude/skills/build/SKILL.md`.
+  - **INV-3:** the executor gets "exactly two things: that group's text,
+    and those requirement blocks … Never `tasks.md` itself, never its path,
+    never another group's text". The group text is extracted with the same
+    `index($0, "## N.") == 1` match `tick.sh` uses. A merge-time backstop
+    refuses a branch that touches `tasks.md`.
+  - **INV-5:** "Sequentially, by default". Parallel runs (≤4) only "when it
+    is provably safe … A group whose touched files cannot be read off its
+    own text runs alone. Unknown overlap counts as overlap". Merge, review
+    and tick still run one group at a time.
+  - `tick.sh` is "the only thing that ever ticks a box".
+  - Floor (`--group`, `tick.sh`, `spec-reviewer`, `! docs/plans`) · exit 0.
+    Each substring grep was checked against an instruction line.
+    `spec-reviewer` originally matched only the frontmatter and a heading,
+    so an explicit dispatch line was added.
+  - **Integration fix after merge (orchestrator):** the agent widened
+    `allowed-tools` for `claude -p` runs, which was reasonable, but the
+    list included `Bash(awk *)`. awk runs arbitrary commands via
+    `system()`, so that entry was removed and a note added explaining why
+    the one `awk` extraction is not pre-approved. Floor re-run · exit 0.
+- **3.3** INV-3 (agent side), INV-9 (Inspection) ·
+  `templates/go/.claude/agents/task-executor.md`.
+  - "Every step is required, and the order is the point. Do not implement
+    before step 2's commit exists".
+  - Step 2 commits `red: <change-id> group <N>` only after `go vet` passes
+    and `make test` fails with `--- FAIL`.
+  - Step 6 allows `red_kind: assertion` "only together with the `red:`
+    commit's SHA … and only when `make redgreen`, run with `HEAD` at that
+    commit, printed `red (assertion)`. Anything else is `build`."
+  - "Do not open `openspec/changes/<change-id>/tasks.md` to look at other
+    groups"; "Never edit `tasks.md`".
+  - Floor · exit 0. The `red: ` match is the commit-subject instruction at
+    line 96; the only other match is the report template's `red_commit:`.
+  - Frontmatter keeps `isolation: worktree` and `model: inherit`.
+- **3.4** INV-10 (Inspection, reviewer side) ·
+  `templates/go/.claude/agents/spec-reviewer.md`.
+  - `model: sonnet`, `tools: Read, Grep, Glob, Bash`. The prose limits Bash
+    to read-only git, `grep` and `ls`.
+  - The output spec lines are anchored `^coverage:`, `^weakened_or_deleted:`
+    and `^out_of_scope:`, with `=>` and `none` on the coverage line · all
+    exit 0.
+  - Fed to the real `tick.sh` in a `mktemp` sandbox with a stub `make`:
+    - an all-covered verdict → exit 0, ticked;
+    - one `=> none` → exit 1, `tick: no covering test for scenario …`;
+    - a weakened test → exit 1;
+    - the agent file's own example → exit 1 (it contains a `none`).
+  - Re-run on merged mainline · same.
+- Gate on merged mainline, with the integration fix · `make check` · exit 0.
+  The new suites are not yet in the gate (task 4.4): run by hand,
+  `test/ralph` gives 18 pass and `test/tick` gives 23 pass.
 
 ## Wave 4: docs and wiring
 
@@ -425,6 +518,13 @@ _(filled in by `/build` as each task lands)_
       - `templates/go/README.md` lines 31–33 and 41–44 list the numbered
         records, `docs/plans/`, and the `/design`→`/plan`→`/build NNNN`
         path. Rewrite them to match.
+      - Agents section (from Wave 3's reports):
+        - add a `spec-reviewer` row (read-only, `model: sonnet`, owns the
+          structured verdict);
+        - re-describe `task-executor` as owning "one `## N.` group,
+          stub-first", replacing "one plan task";
+        - fix the agent count. It said "four" while the table already
+          listed five, and there are now six.
       owns: `templates/go/CLAUDE.md`, `templates/go/README.md`
       (README added during Wave 2, from task 2.4's leftover sweep)
       discharges: none (a Consequence of the record)
