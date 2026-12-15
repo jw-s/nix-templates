@@ -663,7 +663,7 @@ results on `PATH`.
       → Demonstration: both agents' reports, with any finding fixed or
       recorded here.
 
-- [ ] **Amend root `docs/design/ARCHITECTURE.md`.**
+- [x] **Amend root `docs/design/ARCHITECTURE.md`.**
       - Structure section: add the new `test/` suites.
       - Describe `templates/go`'s harness as OpenSpec plus our own executor.
       - Leave "`bootstrap.sh` and `rebase.sh` have no fixture suite" as
@@ -675,7 +675,11 @@ results on `PATH`.
           `templates/go` decisions to "that template's own `/plan`".
         Both were found during Wave 2.
       owns: `docs/design/ARCHITECTURE.md`, `docs/design/README.md`,
-      `.claude/skills/plan/SKILL.md`
+      `.claude/skills/plan/SKILL.md`, `.claude/skills/design/SKILL.md`.
+      (`design/SKILL.md` was added during Wave 5. Its scope note at lines
+      15–17 had the same leftover, sending `templates/go` decisions to "that
+      template's own `/design`". Task 2.4's sweep missed it because the path
+      is split across a line break.)
       discharges: none (the record's Overview amendment)
       → `make arch`
 
@@ -686,7 +690,46 @@ results on `PATH`.
 
 ### Evidence
 
-_(filled in by `/build` as each task lands)_
+- **Order.** 5.2 ran before 5.1, so that `/harden` reviews the finished
+  change including the overview amendment, not everything but it.
+- **5.1 is not run by `/build`.** `/harden` is `disable-model-invocation`, so
+  only the user can start it. It is handed back to the user. 5.1 and 5.3
+  stay unchecked until that run, and its findings are recorded here.
+- **5.2** none (Overview amendment). `docs/design/ARCHITECTURE.md`:
+  - **Purpose:** the templates now ship "written-down specs, and an
+    executor that implements them test-first". The shell-tool list adds
+    `tick` and `ralph`.
+  - **Quality goal 3:** covers "every suite under `test/`", with external
+    tools stubbed on `PATH`.
+  - **Solution strategy:** a new paragraph says the two harnesses diverged
+    on purpose per 0005. It describes `templates/go` as stock OpenSpec plus
+    our own `/build` → `task-executor` (stub-first) → `spec-reviewer` →
+    `tick.sh`, with `ralph.sh` looping it. The root itself still uses
+    numbered records and plans.
+  - **Structure:** lists all five suites and what each tests.
+  - **Testing strategy row:** "every suite under `test/`".
+  - **Risks:** the red/green line was generalised to the suites under
+    `test/`. The bootstrap/rebase fixture debt is unchanged. A new item
+    covers the third-party spec tool (pinned 1.13.2, generated files
+    committed unmodified, telemetry on by default with a documented
+    opt-out).
+  - Last-reviewed date is 2026-12-15.
+  - The `docs/design/README.md` depguard paragraph now cites "a stamped
+    `templates/go` project" instead of the deleted template README.
+  - The scope notes in the root `.claude/skills/plan/SKILL.md` and
+    `design/SKILL.md` now say:
+    - decisions about what `templates/go` ships are made here (as 0005's
+      were);
+    - a stamped project has no `/design` or `/plan` and uses OpenSpec plus
+      its own `/build`.
+    The relative link to 0005 resolves.
+  - `make arch` · exit 0.
+  - Leftover sweep over root `*.md`/`*.nix`/`*.json`/`*.sh` for
+    `templates/go/(docs/(plans|design/README|design/NNNN)|.claude/skills/(design|plan))`
+    and "that template's own `/design|/plan`": the only hits are in
+    historical records and plans (0003, 0005) describing what they
+    changed.
+  - `make check` · exit 0.
 
 ## Notes
 

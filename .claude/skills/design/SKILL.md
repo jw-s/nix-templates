@@ -12,9 +12,11 @@ A record is one decision. If you were handed two, say so and write the first.
 
 **Scope note:** this is for a decision about this repo's own development —
 `flake.nix`'s template registry, `scripts/`, `test/`, or the `.claude/`
-harness at the root. A decision inside `templates/go/` uses that template's
-own `/design`, which writes into `templates/go/docs/design/` — a separate,
-independent index that a stamped project gets its own copy of.
+harness at the root — including what `templates/go/` ships, as 0005 was. A
+stamped `templates/go` project has no `/design`: since
+[0005](../../../docs/design/0005-openspec-with-owned-executor.md) it records
+its own changes as stock OpenSpec changes under `openspec/changes/`, which
+are separate from and independent of this repo's index.
 
 ## 1. Check it is not already decided
 

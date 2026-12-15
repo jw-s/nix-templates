@@ -12,9 +12,11 @@ Build the plan for design record **$ARGUMENTS**.
 ls docs/design/ docs/plans/ 2>/dev/null
 ```
 
-**Scope note:** this writes into `docs/plans/` at the repo root. A plan for a
-`templates/go/` decision uses that template's own `/plan`, into
-`templates/go/docs/plans/`.
+**Scope note:** this writes into `docs/plans/` at the repo root, including
+plans for what `templates/go/` ships (as 0005's was). A stamped `templates/go`
+project has no `/plan`: since [0005](../../../docs/design/0005-openspec-with-owned-executor.md)
+it proposes changes with stock OpenSpec (`/opsx:propose`) and implements them
+with its own `/build`.
 
 Read the matching `docs/design/NNNN-*.md` in full, and send it back to
 `/design` rather than planning against it if any of these holds:

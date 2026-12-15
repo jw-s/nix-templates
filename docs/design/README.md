@@ -75,8 +75,8 @@ so a follow-on decision is a new record that refines it.
 
 ### There is no `depguard` equivalent here
 
-`templates/go/docs/design/README.md` can turn a dependency-direction invariant
-into an enforced `golangci-lint` rule. This repo has no analogous enforcement
+A stamped `templates/go` project can turn a dependency-direction rule into an
+enforced `golangci-lint` `depguard` rule. This repo has no analogous enforcement
 tool — four shell scripts and a `flake.nix` have no import graph for a linter
 to police. An invariant about which script may call which, or which directory
 may depend on which, stays `Inspection` or `Analysis`, and the
