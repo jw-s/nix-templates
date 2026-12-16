@@ -11,6 +11,7 @@ APP      := APPNAME
 GO       ?= go
 PKG      ?= ./...
 ARGS     ?=
+OPENSPEC ?= openspec
 # Base ref for the change-scoped quality targets (mutate). Detected rather
 # than hardcoded to "main", because getting it wrong is not a clean failure:
 # gomutants diffs against the merge base, so a ref that resolves to the wrong
@@ -76,12 +77,21 @@ check: ## Gate: nix flake check (build, lint, fmt, race, tests) + openspec valid
 	@# hide a break in the other. Hence one shell with fail=0 ... exit $$fail,
 	@# not two recipe lines and not `check: a b` -- either of those stops at
 	@# the first failure. The untracked guard above stays a precondition for
-	@# both. openspec comes from the dev shell's PATH, like everything else.
+	@# both. openspec comes from the dev shell's PATH, like everything else; a
+	@# missing one is a red half with a hint, not a bare exit 127.
 	@fail=0; \
 	echo "nix flake check"; \
 	nix flake check || fail=1; \
 	echo "openspec validate --all --strict"; \
-	openspec validate --all --strict || fail=1; \
+	if command -v $(OPENSPEC) >/dev/null 2>&1; then \
+		$(OPENSPEC) validate --all --strict || fail=1; \
+	else \
+		echo "$(OPENSPEC): not on PATH -- this half of the gate cannot run." >&2; \
+		echo "  The dev shell provides it (pkgs.openspec). After a make rebase that added it," >&2; \
+		echo "  re-enter the shell (direnv reload, or exit and nix develop); if the shell then" >&2; \
+		echo "  fails to evaluate, your flake.lock predates openspec: run make update." >&2; \
+		fail=1; \
+	fi; \
 	exit $$fail
 
 fmt: ## Rewrite Go and Nix files in place

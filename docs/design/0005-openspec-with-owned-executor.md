@@ -41,6 +41,16 @@ For a stamped project:
    anything outside the group was touched. Its model is set in its agent
    file (`model:`), defaulting to a different Claude model from the
    implementer's, to reduce blind spots the two would share.
+
+   *Amended after `/harden`:* "replacing" means `apply` is not used, not
+   that it is removed. `openspec init` writes `/opsx:apply` and the
+   `openspec-apply-change` skill, and the template ships them exactly as
+   written, because the template's rule is that OpenSpec-generated files are
+   never hand-edited (they would fork from the CLI and collide on the next
+   rebase). `templates/go/CLAUDE.md` and `/build` say apply is not used. The
+   residual risk is that the stock skill's description can trigger on
+   "implement tasks" and bypass `tick.sh`; it is accepted rather than patched,
+   for the same no-hand-edits reason.
 4. **Stub-first TDD, backed by a mechanical check.** The unit first commits
    `red: <group>`: a compiling stub plus the failing test. It then
    implements, runs `make redgreen` against that commit (which removes only
@@ -123,6 +133,12 @@ this record.
   unchecked groups remain. (Test)
 - **INV-9** WHEN a unit reports `red (assertion)`, a commit SHALL exist in
   which the group's new test compiles and fails. (Inspection)
+
+  *Amended after `/harden`:* the red kind that decides INV-4 SHALL be the one
+  `/build` gets by re-running `make redgreen` itself against the `red:`
+  commit, never the executor's reported one — otherwise an executor
+  reporting `assertion` for a `build` red skips the mutation check.
+  (Inspection: `build/SKILL.md` step 3)
 - **INV-10** IF the reviewer's verdict for any scenario is "no covering
   test", or it reports a weakened or deleted test, THEN the unit SHALL NOT
   tick its group. (Test)
@@ -173,7 +189,9 @@ this record.
   needs a `welcomeText` update. The `template-reviewer` has to sign off on
   both.
 - Already-stamped projects (acme-tools, acme-whatsapp) are not migrated by
-  this record. The acme fixes that should come back into the template, and
+  this record. The break is accepted: README's "Migrating across 0005" says
+  what `make rebase` removes, and how to finish a `docs/plans` plan already
+  in flight. The acme fixes that should come back into the template, and
   `.template.json`'s `rev: null`, are a separate record.
 - **Overview amendment:** `ARCHITECTURE.md`'s description of `templates/go`'s
   harness changes. `/plan` puts that in the last wave.

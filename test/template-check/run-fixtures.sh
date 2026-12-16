@@ -121,6 +121,29 @@ d="$tmp/nix-red"
 mksandbox "$d"
 expect "nix red, openspec green: non-zero, openspec still ran" "$d" 1 0 nonzero yes yes
 
+# A stamped project that rebased in pkgs.openspec but is still in its old dev
+# shell: openspec absent from PATH must be a red half with a hint, not a bare
+# exit 127 -- and nix must still run. OPENSPEC names a binary that cannot
+# exist, so a real openspec elsewhere on PATH cannot mask the case.
+d="$tmp/openspec-missing"
+mksandbox "$d"
+rm "$d/bin/openspec"
+ran=$((ran + 1))
+out=$(cd "$d" && PATH="$d/bin:$PATH" make check OPENSPEC=openspec-fixture-absent 2>&1)
+got=$?
+if [ "$got" -eq 0 ]; then
+  printf 'FAIL openspec missing: expected non-zero, got 0\n%s\n' "$out" >&2
+  failed=$((failed + 1))
+elif [ ! -f "$d/nix.ran" ]; then
+  printf 'FAIL openspec missing: nix did not run\n%s\n' "$out" >&2
+  failed=$((failed + 1))
+elif ! printf '%s' "$out" | grep -q 'make update'; then
+  printf 'FAIL openspec missing: no make update hint\n%s\n' "$out" >&2
+  failed=$((failed + 1))
+else
+  printf 'ok   openspec missing from PATH: non-zero with a make update hint, nix still ran\n'
+fi
+
 d="$tmp/both-red"
 mksandbox "$d"
 expect "both red: non-zero, both ran" "$d" 1 1 nonzero yes yes

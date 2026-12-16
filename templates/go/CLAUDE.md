@@ -366,10 +366,10 @@ tree:
   red tree to the orchestrator. It skips when no `.go` file differs from `HEAD`.
 - **`Stop`** runs `make check` with `asyncRewake`, so the turn ends immediately
   and the session is only re-woken if the hermetic gate goes red. It skips
-  entirely when nothing Go- or Nix-shaped changed, so a markdown-only turn does
-  not pay for a full `nix flake check`. A turn that only edits `openspec/` is
-  markdown-only too, so the gate's `openspec validate` half does not run on
-  it — run `make check` yourself after revising a change.
+  entirely when nothing Go-, Nix- or OpenSpec-shaped changed, so a
+  markdown-only turn does not pay for a full `nix flake check`. Anything under
+  `openspec/` counts: a turn that only revises a change still runs the gate,
+  because `openspec validate` is half of it.
 
 All three end in `|| exit 2`. That is load-bearing: a hook only blocks or
 reports back on **exit code 2**, so a plain non-zero exit from `make` would fail

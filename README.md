@@ -82,6 +82,34 @@ The merge brings `flake.nix` and the `Makefile` forward with it, so the app and
 either re-applies changes the project already has or silently skips ones it
 does not.
 
+### Migrating across 0005: `/design` and `/plan` become OpenSpec
+
+Rebasing onto a revision that includes
+[0005](docs/design/0005-openspec-with-owned-executor.md) is a deliberate
+breaking change to the golden path, not a merge to smooth over:
+
+- **Removed upstream:** `.claude/skills/design/`, `.claude/skills/plan/`,
+  `docs/design/README.md` and the `0000` example record and plan. Rebase
+  deletes each one the project never modified, and keeps any it did.
+- **Changed meaning:** `/build` takes an OpenSpec change id
+  (`openspec/changes/<id>/`), not a plan number, and ticks groups only
+  through `scripts/tick.sh`. `/harden` audits a change's requirements and
+  scenarios, not `INV-n` lines.
+- **New tool:** `make check` now also runs `openspec validate --all --strict`,
+  from `pkgs.openspec` in the dev shell. After the rebase, `direnv reload` (or
+  re-enter `nix develop`). If the shell then fails to evaluate, the project's
+  `flake.lock` pins a nixpkgs older than `openspec`: run `make update`.
+  Until then `make check` is red and says so.
+
+Your own `docs/design/NNNN-*.md` records and `docs/plans/NNNN-*.md` plans are
+never touched — they are yours, not the template's. **Finish any plan already
+in flight before rebasing**: the old `/build NNNN` is what executes it, and
+after the rebase it is gone. If you have already rebased, either `git restore`
+the old `.claude/skills/build/` from before the rebase commit long enough to
+finish, or rewrite the remaining waves as an OpenSpec change
+(`/opsx:propose`, one `## N.` group per wave) and `/build` that. Keep the old
+records as history; there is no tool that converts them.
+
 ## templates/go
 
 Go + Nix. What it gives you:

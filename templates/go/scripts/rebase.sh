@@ -458,7 +458,8 @@ else
 fi
 
 printf '  make deps     # only if go.mod changed\n'
-printf '  make update   # only if flake.lock was skipped\n'
+printf '  make update   # if flake.lock was skipped, or flake.nix gained packages\n'
+printf '  direnv reload # or re-enter nix develop, so new dev-shell tools are on PATH\n'
 printf '  make check\n'
 printf '  git add -A && git commit -m "rebase onto template %s"\n' "${to:0:7}"
 

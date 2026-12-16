@@ -111,7 +111,28 @@ obstacle to the tick.
   must exit 0. That commit — compiling stub plus failing test, before any
   implementation — is the evidence that the group's test was red for the
   right reason. No such commit, no unit.
-- If `red_kind` is `build`, **re-run the mutation check yourself** and use
+- **Re-run `make redgreen` yourself** and use your red kind, not the
+  reported one. The reported `red_kind` decides whether `tick.sh` looks at
+  mutation results at all, so an executor that reports `assertion` for a red
+  that was really `build` would skip the mutation check outright. Rebuild the
+  executor's state in a throwaway worktree — `HEAD` at the `red:` commit, the
+  implementation as the uncommitted (staged) diff on top — and run the same
+  command it reported:
+
+  ```
+  tmp=$(mktemp -d)
+  git worktree add --detach "$tmp" <red_commit>
+  git -C "$tmp" diff --binary <red_commit> <branch> | git -C "$tmp" apply --index
+  (cd "$tmp" && make redgreen PKG=<pkg> ARGS='<args>')   # from the reported redgreen line
+  git worktree remove --force "$tmp"
+  ```
+
+  `--index` stages new files, so `redgreen`'s untracked-file refusal does not
+  fire. Its last verdict line is `red (assertion)` or `red (build)`; that is
+  the red kind from here on. Anything else — green, a refusal, an
+  unclassified failure, a non-zero exit — fails the unit. If your red kind
+  differs from the reported one, say so: it is a finding about the executor.
+- If **your** red kind is `build`, **re-run the mutation check yourself** and use
   your exit code, not the reported one:
 
   ```
@@ -169,8 +190,9 @@ finding to report.
 sh scripts/tick.sh <change-id> <N> <red_kind> <mutate-exit | -> <verdict-file>
 ```
 
-`<mutate-exit>` is your exit code from step 3 when `red_kind` is `build`, and
-`-` when it is `assertion`. **`tick.sh` is the only thing that ever ticks a
+`<red_kind>` is the red kind **you** got from `make redgreen` in step 3, never
+the executor's reported one. `<mutate-exit>` is your exit code from step 3
+when that red kind is `build`, and `-` when it is `assertion`. **`tick.sh` is the only thing that ever ticks a
 box in `tasks.md`.** It checks the red kind, the mutation result and the
 verdict, checks `tasks.md` is committed and clean, runs `make check` itself,
 and only then ticks group N and commits `tick: <change-id> group <N>`. Its
