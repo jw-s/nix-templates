@@ -73,6 +73,52 @@ here. Its anonymous usage stats are off: the dev shell sets
 Small changes do not need any of this. Use it when the change is big enough
 that you would otherwise lose track.
 
+### A change, end to end
+
+What you do at each step, and where your judgement is the input:
+
+1. **Propose.** `/opsx:propose <what>` (or `/opsx:explore` first, if you are
+   still deciding what). It writes `openspec/changes/<id>/`.
+2. **Review the proposal before any code exists.** This is the cheapest
+   place to be wrong. Check three things:
+   - every `#### Scenario:` has a `THEN` a test could assert. One that no
+     test could check will block its group later, so fix it now;
+   - `design.md` records the approaches that lost, and why;
+   - `tasks.md` is split into `## N.` groups that each fit one agent's
+     context, each naming the requirements it satisfies and, if you want
+     parallelism, the files it touches.
+
+   `make check` validates the format. Commit the change once you agree with it.
+3. **Build.** `/build <id>` runs every unticked group in order, watched. For
+   a long change nobody is watching, `sh scripts/ralph.sh <id>` does the same
+   loop with one fresh `claude -p` per group; `RALPH_CLAUDE_FLAGS` sets how
+   much it may do unattended. To run one group, `/build <id> --group <N>`.
+   Each group that succeeds leaves three commits: `red:`, the
+   implementation, and `tick:`.
+4. **When a group fails.** `/build` stops and prints why. `ralph.sh` exits
+   `1`, or `3` if it hit its iteration cap; run it again to carry on. The
+   failed group's merged commits stay on the branch and its box stays
+   unticked; nothing is reset or retried for you. Read the reason, then
+   choose:
+   - **the code was wrong** (red gate, surviving mutant, merge conflict): run
+     `/build <id> --group <N>` again;
+   - **the change was wrong** (the reviewer answered `none` for a scenario
+     no test can reach, or the group asks for something that does not fit):
+     `/opsx:update <id>` to revise it, commit, then build again.
+
+   Never tick a box by hand. `tick.sh` is the only thing that does, so a
+   ticked box always means the evidence was there.
+5. **Harden.** Once every group is ticked and `make check` is green,
+   `/harden` runs mutation testing, the concurrency proof, the API review
+   and a requirement audit. Act on its findings, through `/opsx:update` if
+   they change the spec.
+6. **Archive.** `/opsx:archive <id>` folds the deltas into `openspec/specs/`
+   and moves the change under `openspec/changes/archive/`, where it stays as
+   the record of why. Commit.
+
+If the change altered the system's shape, its last group amends
+`docs/design/ARCHITECTURE.md`; `make arch` fails the gate if that is missing.
+
 ## Checks
 
 `make check` runs `nix flake check`, which builds the binary, runs the tests,

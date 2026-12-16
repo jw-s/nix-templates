@@ -116,14 +116,16 @@ Go + Nix. What it gives you:
 
 | | |
 | --- | --- |
-| `/architecture`, `/design`, `/plan`, `/build`, `/harden` | the golden path: system overview → decision record → waves of verifiable tasks → parallel execution → quality pass |
+| `/architecture`, `/opsx:propose`, `/build`, `/harden`, `/opsx:archive` | the golden path: system overview → OpenSpec change → one fresh agent per task group → quality pass → merge into the current spec |
 | `make quick` / `make dev` | per-edit and per-batch feedback, seconds, wired to the hooks |
-| `make check` | `nix flake check`: build, lint, fmt, race, modernize — CI and the `Stop` hook use the same command |
+| `make check` | `nix flake check` (build, lint, fmt, race, modernize) then `openspec validate --all --strict`; both always run. CI, the `Stop` hook and `tick.sh` use the same command |
 | `make mutate` | mutation testing via a pinned `gomutants`: does the test suite assert anything? |
-| `flake.nix` | `buildGo127Module`, `vendorHash = null` with `vendor/` committed, version stamped via `ldflags` |
+| `make redgreen` | would this test have failed before the change? Run against a stub-first `red:` commit |
+| `scripts/tick.sh`, `scripts/ralph.sh` | the only thing that ticks `tasks.md`, and an unattended loop over `/build` |
+| `flake.nix` | `buildGo127Module`, `vendorHash = null` with `vendor/` committed, version stamped via `ldflags`; `pkgs.openspec` in the dev shell |
 | `CLAUDE.md` / `AGENTS.md` | the expensive-to-discover facts, plus Go idiom and memory-model references |
-| `docs/design/`, `docs/plans/` | an architecture overview whose drift fails the build, numbered records with an index, one worked example each |
-| `.claude/agents/` | four single-purpose quality agents, each anchored to one command |
+| `docs/design/ARCHITECTURE.md`, `openspec/` | a whole-system overview whose drift fails the build; current-truth specs plus changes in flight |
+| `.claude/agents/` | six single-purpose agents, each anchored to one signal |
 | `.claude/settings.json` | hooks so a session cannot end over a red tree |
 | `make rebase` | three-way merge this template's later changes into the project |
 
@@ -131,15 +133,17 @@ Go + Nix. What it gives you:
 
 ```
 /architecture <idea>  docs/design/ARCHITECTURE.md  what the system is for (run once)
-/design <what>        docs/design/NNNN-*.md        the decision, and what lost
-/plan NNNN            docs/plans/NNNN-*.md         waves of tasks, each with its proof command
-/build NNNN                                        executes; parallel within a wave, worktree per task
-/harden                                            mutation, concurrency, API, invariant drift
+/opsx:propose <what>  openspec/changes/<id>/       proposal, design, spec deltas, tasks.md
+/build <id>                                        one `## N.` group per fresh agent; tick.sh decides
+/harden                                            mutation, concurrency, API, requirement drift
+/opsx:archive <id>    openspec/specs/              fold the deltas into the current truth
 ```
 
-Each stops where the next begins. A design implemented in the same breath never
-got reviewed; a task without a verification command is still design work; and a
-green gate says the code works, not that the tests are worth anything.
+Each stops where the next begins. A change implemented in the same breath as
+it was proposed never got reviewed; a scenario no test could check is still
+proposal work; and a green gate says the code works, not that the tests are
+worth anything. The stamped project's own README walks through one change end
+to end.
 
 `ARCHITECTURE.md` is the single entry point for an overview, and the one
 document that claims to describe the whole system — which is exactly why it
@@ -147,27 +151,25 @@ rots. So `make arch` is a `nix flake check` check: add a package without
 describing it, or describe one you deleted, and the build goes red. It holds
 purpose, context, quality goals and cross-cutting concepts, and deliberately
 **not** a package list or dependency graph, because `go list ./...` and the
-compiler hold those accurately. Amendments arrive as the last task of a plan,
-after the code exists, so it describes what was built. It is opt-in: delete the
-file and the check no-ops.
+compiler hold those accurately. Amendments arrive as the last group of the
+change that needed them, after the code exists, so it describes what was
+built. It is opt-in: delete the file and the check no-ops.
 
-**Relation to spec-driven development.** The artifacts deliberately match the
-conventions, so plans read the same to anyone arriving from
-[spec-kit](https://github.com/github/spec-kit): `[P]` marks parallel-safe
-tasks, and the phases map as `/design` ≈ `constitution`+`specify`, `/plan` ≈
-`plan`+`tasks`, `/build` ≈ `implement`. The implementation does **not** match —
-spec-kit ships ~136 KB of command prompts and ~1,900 lines of runtime bash
-installed by a Python CLI, which is both unpinnable from a flake and larger
-than this entire template. All four skills here total ~330 lines of markdown
-that read a plan file and run `make` targets — spec-kit's `specify.md` alone is
-18 KB — so porting them to another harness is a copy-paste. Nothing stops you running `uvx specify init --here` on top if you
-want the full thing; the reverse is not true, since spec-kit wants to own your
-branch model and docs tree.
-
-One deliberate divergence: spec-kit's `specify` produces a user-story spec,
-which is a different artifact from a decision record. Design records here keep
-a **Rejected alternatives** section, because an agent re-opening a settled
-question is the failure mode that costs most, and nothing else prevents it.
+**Why OpenSpec, and why not its `apply`.** The spec *format* is stock
+[OpenSpec](https://github.com/Fission-AI/OpenSpec): `openspec/specs/` is the
+current truth, and each change is a proposal, a design (which keeps the
+rejected approaches and why), spec deltas made of `SHALL` requirements with
+`WHEN`/`THEN` scenarios, and a `tasks.md`. It comes pinned from nixpkgs, so
+there is no CLI to install, and it keeps a living spec where per-feature
+formats like spec-kit's go stale once the feature ships. The *executor* is the
+template's own. OpenSpec's `apply` works through every task in one session, so
+context piles up and the session that wrote the code is the one that judges
+it. `/build` gives each `## N.` group a fresh implementer that commits a
+failing test against a stub before implementing, then a fresh read-only
+reviewer that names the test covering each scenario. Only `scripts/tick.sh`
+ticks the group, and it refuses unless that evidence holds and `make check` is
+green. [0005](docs/design/0005-openspec-with-owned-executor.md) has the full
+reasoning and the alternatives that lost.
 
 Three choices worth knowing about before you adopt it:
 
