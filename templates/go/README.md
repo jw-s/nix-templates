@@ -1,6 +1,11 @@
 # APPNAME
 
+> Replace this line with what APPNAME does and who it is for.
+
 ## Quick start
+
+You need [Nix](https://nixos.org/download/) with flakes enabled; it provides
+Go and every other tool. [direnv](https://direnv.net/) is optional.
 
 ```sh
 direnv allow        # or: nix develop
@@ -124,8 +129,9 @@ If the change altered the system's shape, its last group amends
 `make check` runs `nix flake check`, which builds the binary, runs the tests,
 and runs `golangci-lint`, the race detector and format checks hermetically,
 then `openspec validate --all --strict`; both halves always run. It is the
-same command used by CI, by the agent `Stop` hook and by `scripts/tick.sh`, so
-there is one definition of green.
+same command the agent `Stop` hook and `scripts/tick.sh` use, so there is one
+definition of green. No CI workflow is included; when you add one, have it run
+`nix develop -c make check`.
 
 `make redgreen` is not in it, and cannot be: it writes to the working tree,
 which a sandbox building from a copied tree must never do. It runs in the dev

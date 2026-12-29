@@ -1,124 +1,71 @@
 # nix-templates
 
-Project templates that ship the scaffolding agentic work depends on: one check
-command, a pinned toolchain, and written-down design and plan artifacts.
+Nix flake templates for projects you build with a coding agent. Each one ships
+the scaffolding that work depends on: a single check command, a pinned
+toolchain, written-down specs, and hooks that stop an agent session from
+quietly ending on a red tree.
 
-## Use
+| Template | What it is |
+| --- | --- |
+| [`go`](templates/go) (default) | Go + Nix, with [OpenSpec](https://github.com/Fission-AI/OpenSpec) specs and a test-first executor for [Claude Code](https://claude.com/claude-code) |
+
+**Contents:** [Requirements](#requirements) · [Quick start](#quick-start) ·
+[The Go template](#the-go-template) · [Rebase](#rebase-merging-later-template-changes-into-an-existing-project) ·
+[Contributing](#contributing) · [License](#license)
+
+## Requirements
+
+- [Nix](https://nixos.org/download/) with
+  [flakes enabled](https://wiki.nixos.org/wiki/Flakes). It supplies the rest of
+  the toolchain: Go, linters, OpenSpec.
+- `git`.
+- Optional: [direnv](https://direnv.net/), to enter the dev shell on `cd`.
+- Optional: Claude Code, for the slash commands, agents and hooks. The build,
+  the checks and the `make` targets work without it.
+
+The Go template's flake targets Linux and macOS, on x86_64 and aarch64.
+
+## Quick start
 
 ```sh
 mkdir myproject && cd myproject
 nix flake init -t github:jw-s/nix-templates#go
-nix run .#bootstrap -- github.com/jw-s/myproject
+nix run .#bootstrap -- github.com/you/myproject
+
+git init && git add -A && git commit -m "init"
+nix develop         # or: direnv allow
+make check
 ```
 
-`nix flake init` **will not overwrite existing files**, so it is also safe to run
-inside an existing repo — it stamps in only what is missing. Two consequences
-worth knowing there:
+Templates cannot interpolate (`nix flake init` copies files verbatim), so the
+tree lands with `APPNAME` and `MODULE_PATH` placeholders. `bootstrap` fills
+them in, vendors dependencies, and removes itself.
 
-- If the repo is already a git repo, `git add -A` first. Nix cannot see
-  untracked files, so `nix run .#bootstrap` will not find the flake otherwise.
-- Your existing `go.mod` and `README.md` survive untouched. Since `go.mod` is
-  authoritative for the module path, bootstrap takes the path from it and the
-  argument you pass only names the binary. It says so when this happens.
+### In an existing repo
 
-Templates cannot interpolate — `nix flake init` copies files verbatim — so the
-tree lands with `APPNAME` and `MODULE_PATH` placeholders and `nix run
-.#bootstrap` fills them in, vendors dependencies, and removes itself.
+`nix flake init` **will not overwrite existing files**: it stamps in only what
+is missing. Two consequences:
 
-## Rebase: merging later template changes into an existing project
+- Run `git add -A` before `bootstrap`. Nix cannot see untracked files in a git
+  repo, so it will not find the flake otherwise.
+- Your `go.mod` and `README.md` survive. `go.mod` is authoritative for the
+  module path, so `bootstrap` takes the path from it, says so, and uses the
+  argument you pass only to name the binary.
 
-A template is normally a one-shot copy — the project and the template drift
-apart from the moment it is stamped, and every later improvement here has to be
-hand-copied, which in practice means never. So bootstrap records which revision
-of this repo the project came from in `.template.json`, and the project keeps a
-`rebase` app that uses it:
+### Before you start an agent session
 
-```sh
-make rebase ARGS='--dry-run'    # or: nix run .#rebase -- --dry-run
-make rebase
-```
+The template includes `.claude/settings.json`, which pre-approves a list of
+`make`, `go` and `git` commands and runs `make` targets from hooks. Read it
+first, as you would any project configuration that runs commands on your
+machine.
 
-The mechanism is the standard one, the same as
-[cruft](https://github.com/cruft/cruft) and
-[copier](https://github.com/copier-org/copier) use: a three-way merge with the
-template as the common ancestor. Both the recorded revision and the target
-revision are materialised and *rendered* — placeholders substituted exactly as
-bootstrap did, so a file is only reported as changed when the template really
-changed it — and the project's own copy is the third side. `git merge-file`
-merges each file, so local edits survive and real collisions arrive as the
-conflict markers every editor and agent already understands. The implementation
-is one shell script — ~330 lines of it code, the rest the reasoning — with no
-Python, no CLI to install and nothing to pin:
-`templates/go/scripts/rebase.sh`.
-
-Per file it either takes the change, merges it, or refuses and says why:
-
-| | |
-| --- | --- |
-| unchanged upstream | left alone, whatever the project did to it |
-| changed upstream, untouched here | taken |
-| changed on both sides | three-way merged; conflict markers if the lines collide |
-| deleted here | left deleted — not resurrected |
-| deleted upstream | removed only if the project never touched it |
-| `flake.lock`, `go.sum`, `vendor/` | never merged; `make update` / `make deps` regenerate them |
-
-Everything lands as unstaged working-tree changes, so `git diff` is the review
-and `git restore .` is the undo button — which is why it refuses to run over
-uncommitted changes to tracked files. It exits non-zero when conflicts remain,
-like `git merge` does.
-
-**For a project stamped before this existed**, there is no `.template.json` and
-no rebase app. Re-running `nix flake init -t github:jw-s/nix-templates#go`
-stamps in only what is missing — which is exactly those two files — and then:
-
-```sh
-git add -A        # Nix cannot see untracked files
-bash scripts/rebase.sh --from <the rev you started from> --dry-run
-```
-
-The merge brings `flake.nix` and the `Makefile` forward with it, so the app and
-`make rebase` exist from then on. `--from` is needed only that first time.
-`.template.json` is provenance, not configuration: hand-editing the revision
-either re-applies changes the project already has or silently skips ones it
-does not.
-
-### Migrating across 0005: `/design` and `/plan` become OpenSpec
-
-Rebasing onto a revision that includes
-[0005](docs/design/0005-openspec-with-owned-executor.md) is a deliberate
-breaking change to the golden path, not a merge to smooth over:
-
-- **Removed upstream:** `.claude/skills/design/`, `.claude/skills/plan/`,
-  `docs/design/README.md` and the `0000` example record and plan. Rebase
-  deletes each one the project never modified, and keeps any it did.
-- **Changed meaning:** `/build` takes an OpenSpec change id
-  (`openspec/changes/<id>/`), not a plan number, and ticks groups only
-  through `scripts/tick.sh`. `/harden` audits a change's requirements and
-  scenarios, not `INV-n` lines.
-- **New tool:** `make check` now also runs `openspec validate --all --strict`,
-  from `pkgs.openspec` in the dev shell. After the rebase, `direnv reload` (or
-  re-enter `nix develop`). If the shell then fails to evaluate, the project's
-  `flake.lock` pins a nixpkgs older than `openspec`: run `make update`.
-  Until then `make check` is red and says so.
-
-Your own `docs/design/NNNN-*.md` records and `docs/plans/NNNN-*.md` plans are
-never touched — they are yours, not the template's. **Finish any plan already
-in flight before rebasing**: the old `/build NNNN` is what executes it, and
-after the rebase it is gone. If you have already rebased, either `git restore`
-the old `.claude/skills/build/` from before the rebase commit long enough to
-finish, or rewrite the remaining waves as an OpenSpec change
-(`/opsx:propose`, one `## N.` group per wave) and `/build` that. Keep the old
-records as history; there is no tool that converts them.
-
-## templates/go
-
-Go + Nix. What it gives you:
+## The Go template
 
 | | |
 | --- | --- |
 | `/architecture`, `/opsx:propose`, `/build`, `/harden`, `/opsx:archive` | the golden path: system overview → OpenSpec change → one fresh agent per task group → quality pass → merge into the current spec |
 | `make quick` / `make dev` | per-edit and per-batch feedback, seconds, wired to the hooks |
-| `make check` | `nix flake check` (build, lint, fmt, race, modernize) then `openspec validate --all --strict`; both always run. CI, the `Stop` hook and `tick.sh` use the same command |
+| `make check` | `nix flake check` (build, lint, fmt, race, modernize) then `openspec validate --all --strict`; both always run. The `Stop` hook and `tick.sh` use the same command, and your CI should too |
 | `make mutate` | mutation testing via a pinned `gomutants`: does the test suite assert anything? |
 | `make redgreen` | would this test have failed before the change? Run against a stub-first `red:` commit |
 | `scripts/tick.sh`, `scripts/ralph.sh` | the only thing that ticks `tasks.md`, and an unattended loop over `/build` |
@@ -140,20 +87,12 @@ Go + Nix. What it gives you:
 ```
 
 Each stops where the next begins. A change implemented in the same breath as
-it was proposed never got reviewed; a scenario no test could check is still
-proposal work; and a green gate says the code works, not that the tests are
-worth anything. The stamped project's own README walks through one change end
-to end.
+it was proposed never got reviewed, and a green gate says the code works, not
+that the tests are worth anything. Small changes need none of it. The
+[stamped project's README](templates/go/README.md) walks through one change
+end to end.
 
-`ARCHITECTURE.md` is the single entry point for an overview, and the one
-document that claims to describe the whole system — which is exactly why it
-rots. So `make arch` is a `nix flake check` check: add a package without
-describing it, or describe one you deleted, and the build goes red. It holds
-purpose, context, quality goals and cross-cutting concepts, and deliberately
-**not** a package list or dependency graph, because `go list ./...` and the
-compiler hold those accurately. Amendments arrive as the last group of the
-change that needed them, after the code exists, so it describes what was
-built. It is opt-in: delete the file and the check no-ops.
+### Design choices
 
 **Why OpenSpec, and why not its `apply`.** The spec *format* is stock
 [OpenSpec](https://github.com/Fission-AI/OpenSpec): `openspec/specs/` is the
@@ -171,7 +110,18 @@ ticks the group, and it refuses unless that evidence holds and `make check` is
 green. [0005](docs/design/0005-openspec-with-owned-executor.md) has the full
 reasoning and the alternatives that lost.
 
-Three choices worth knowing about before you adopt it:
+**`ARCHITECTURE.md` is checked.** It is the single entry point for an
+overview, and the one
+document that claims to describe the whole system — which is exactly why it
+rots. So `make arch` is a `nix flake check` check: add a package without
+describing it, or describe one you deleted, and the build goes red. It holds
+purpose, context, quality goals and cross-cutting concepts, and deliberately
+**not** a package list or dependency graph, because `go list ./...` and the
+compiler hold those accurately. Amendments arrive as the last group of the
+change that needed them, after the code exists, so it describes what was
+built. It is opt-in: delete the file and the check no-ops.
+
+Three more choices worth knowing about before you adopt it:
 
 - **`vendor/` is committed and `vendorHash = null`.** A `vendorHash` has to be
   recovered by building with `lib.fakeHash` and reading the expected value out of
@@ -199,35 +149,87 @@ pinned Go rather than taken as-is, because nixpkgs builds it against the
 default Go and a version-skewed `modernize` analyses nothing while still
 exiting 0.
 
-## Developing this repo
+## Rebase: merging later template changes into an existing project
 
-The registry and its scripts have the same kind of scaffolding `templates/go`
-ships downstream, adapted to what this repo actually is — shell and Nix, no
-compiler. `CLAUDE.md` is the entry point: the golden path
-(`/architecture` → `/design` → `/plan` → `/build` → `/harden`), `make check`,
-and the rules that are not obvious from the tree. `docs/design/0001-dogfood-the-harness.md`
-is the record of why it exists and what it deliberately does not copy
-verbatim from `templates/go/`.
-
-## Testing this repo's own scripts
-
-`nix flake init -t` copies `templates/<name>/` verbatim into every stamped
-project, so a fixture suite for one of the template's own shell scripts does
-not belong under `templates/`: it would ship to every project forever, testing
-a tool that project will never modify. Those fixtures live at the repo root
-instead, one directory per script:
+A template is normally a one-shot copy: project and template drift apart from
+the moment it is stamped. So `bootstrap` records which revision of this repo
+the project came from in `.template.json`, and the project keeps a `rebase`
+app that uses it:
 
 ```sh
-sh test/redgreen/run-fixtures.sh   # templates/go/scripts/redgreen.sh
+make rebase ARGS='--dry-run'    # or: nix run .#rebase -- --dry-run
+make rebase
 ```
 
-No Nix needed — just `sh`, `git` and `mktemp` — and nothing here is wired into
-a flake check, on purpose: a `checks` output needs a builder, which means an
-`nixpkgs` input, and that gets fetched every time someone runs `nix flake init
--t` against this repo regardless of whether `checks` is ever touched. Run it
-by hand after changing the script it covers.
+It is a three-way merge with the template as the common ancestor, the same
+mechanism [cruft](https://github.com/cruft/cruft) and
+[copier](https://github.com/copier-org/copier) use. Both template revisions are
+rendered with your project's names first, so a file is reported as changed only
+when the template really changed it. `git merge-file` then merges each file, so
+local edits survive and real collisions arrive as ordinary conflict markers.
+The implementation is one shell script,
+[`rebase.sh`](templates/go/scripts/rebase.sh).
 
-## Adding a template
+Per file it either takes the change, merges it, or refuses and says why:
 
-Drop it in `templates/<name>/` and add an entry to `templates` in `flake.nix`
-with a `description` and a `welcomeText` saying what to run next.
+| | |
+| --- | --- |
+| unchanged upstream | left alone, whatever the project did to it |
+| changed upstream, untouched here | taken |
+| changed on both sides | three-way merged; conflict markers if the lines collide |
+| deleted here | left deleted — not resurrected |
+| deleted upstream | removed only if the project never touched it |
+| `flake.lock`, `go.sum`, `vendor/` | never merged; `make update` / `make deps` regenerate them |
+
+Everything lands as unstaged working-tree changes, so `git diff` is the review
+and `git restore .` is the undo button. That is why it refuses to run over
+uncommitted changes to tracked files. It exits non-zero when conflicts remain,
+like `git merge` does.
+
+`.template.json` is provenance, not configuration: hand-editing the revision
+either re-applies changes the project already has or silently skips ones it
+does not.
+
+Projects stamped before `rebase` or OpenSpec existed need extra steps: see
+[docs/migrating.md](docs/migrating.md).
+
+## Contributing
+
+Issues and pull requests are welcome. This repo is shell and Nix, and its gate
+needs only `sh`, `git`, `make`, `jq` and standard Unix tools. There is no Nix
+build and no network access:
+
+```sh
+make check    # every fixture suite, plus the architecture check
+make lint     # shellcheck, skipped if it is not installed
+```
+
+Run `make check` before opening a pull request. Beyond that:
+
+- **Start with [`CLAUDE.md`](CLAUDE.md)**, for people as well as agents. It has
+  the commands, the shell conventions, and the rules that are not obvious from
+  the tree.
+- **Write non-trivial changes down first**, as a record in
+  [`docs/design/`](docs/design/README.md). A small fix does not need one.
+  [`ARCHITECTURE.md`](docs/design/ARCHITECTURE.md) is the overview.
+- **Fixtures live in `test/`, never under `templates/`.** `nix flake init`
+  copies a template directory verbatim, so anything in there ships to every
+  stamped project.
+- **The root flake takes no inputs.** Adding one would make every
+  `nix flake init` fetch it, which is also why the gate is not a flake check.
+
+### Adding a template
+
+Put it in `templates/<name>/`, add an entry to `templates` in `flake.nix` with
+a `description` and a `welcomeText` saying what to run next, and describe it in
+`docs/design/ARCHITECTURE.md` (`make check` fails until you do).
+
+## License
+
+[MIT](LICENSE). As an exception, projects generated from these templates may use
+the template files under any terms, without keeping the copyright notice.
+
+The OpenSpec-generated files in the Go template (`.claude/commands/opsx/` and
+`.claude/skills/openspec-*/`) are not covered by that exception. They remain
+under OpenSpec's own MIT license, which ships beside them as
+[`.claude/OPENSPEC-LICENSE`](templates/go/.claude/OPENSPEC-LICENSE).
